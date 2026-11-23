@@ -15,8 +15,12 @@ const FALLBACK_BY_NAME = [
 ]
 
 export const getCategoryIcon = (category) => {
-  if (category?.icon) return category.icon
-  if (FALLBACK_ICONS[category?.categoryCode]) return FALLBACK_ICONS[category.categoryCode]
+  if (category?.icon) {
+    return category.icon
+  }
+  if (FALLBACK_ICONS[category?.categoryCode]) {
+    return FALLBACK_ICONS[category.categoryCode]
+  }
   const matched = FALLBACK_BY_NAME.find(({ test }) => test.test(category?.categoryName || ''))
   return matched?.icon || mobileLogo
 }

@@ -11,8 +11,20 @@ import {
 import { getApiError, validateCategoryForm } from '../../utils/modelManagementValidationUtils'
 import { BTN_OUTLINE, BTN_PRIMARY, INPUT, LABEL } from './constants'
 
+const getSubmitLabel = (isSubmitting, isEdit) => {
+  if (isSubmitting) {
+    return 'Saving...'
+  }
+  if (isEdit) {
+    return 'Update'
+  }
+  return 'Add'
+}
+
 const CategoryFormModal = ({ open, category, onClose, onSuccess }) => {
-  if (!open) return null
+  if (!open) {
+    return null
+  }
 
   const isEdit = Boolean(category)
   const initialValues = {
@@ -24,8 +36,11 @@ const CategoryFormModal = ({ open, category, onClose, onSuccess }) => {
     try {
       const formData = buildCategoryPayload(values, category)
 
-      if (isEdit) await updateCategory(formData)
-      else await addCategory(formData)
+      if (isEdit) {
+        await updateCategory(formData)
+      } else {
+        await addCategory(formData)
+      }
 
       toast.success(isEdit ? 'Category updated successfully' : 'Category added successfully')
       onSuccess()
@@ -92,7 +107,7 @@ const CategoryFormModal = ({ open, category, onClose, onSuccess }) => {
                 disabled={!isValid || isSubmitting}
                 className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:opacity-50`}
               >
-                {isSubmitting ? 'Saving...' : isEdit ? 'Update' : 'Add'}
+                {getSubmitLabel(isSubmitting, isEdit)}
               </button>
             </div>
           </Form>

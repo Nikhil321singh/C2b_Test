@@ -25,6 +25,120 @@ const PHOTO_FIELDS = [
 
 const initialVariant = () => ({ storage: '', RAM: '' })
 
+const getInitialVariants = (model) => {
+  if (model?.variants?.length) {
+    return model.variants.map(({ variantId, storage, RAM }) => ({
+      ...(variantId ? { variantId } : {}),
+      storage: storage || '',
+      RAM: RAM || '',
+    }))
+  }
+  if (model) {
+    return [{ storage: model.storage || '', RAM: model.RAM || '' }]
+  }
+  return [initialVariant()]
+}
+
+const getSubmitLabel = (isSubmitting, isEdit) => {
+  if (isSubmitting) {
+    return 'Saving...'
+  }
+  if (isEdit) {
+    return 'Update'
+  }
+  return 'Add'
+}
+
+const variantError = (errors, index, field) => {
+  const variantErrors = Array.isArray(errors.variants) ? errors.variants[index] : null
+  return variantErrors?.[field]
+}
+
+const VariantFields = ({ requireRam }) => (
+  <FieldArray name='variants'>
+    {({ push, remove, form }) => (
+      <div>
+        <div className='mb-2 flex items-center justify-between'>
+          <h3 className='font-bold text-gray-800'>
+            Storage / RAM Variants <span className='text-red-500'>*</span>
+          </h3>
+          <button
+            type='button'
+            onClick={() => push(initialVariant())}
+            className={`${BTN_OUTLINE} px-3 py-1 text-sm`}
+          >
+            + Add Variant
+          </button>
+        </div>
+
+        {typeof form.errors.variants === 'string' && (
+          <p className='mb-2 text-xs text-red-600'>{form.errors.variants}</p>
+        )}
+
+        <div className='flex flex-col gap-3'>
+          {form.values.variants.map((variant, index) => (
+            <div
+              key={index}
+              className={`grid grid-cols-[1fr_1fr_auto] items-start gap-3 rounded-[0.55rem] border border-primary bg-white p-3 ${SHADOW}`}
+            >
+              <div>
+                <label className={LABEL}>Storage</label>
+                <Field
+                  name={`variants.${index}.storage`}
+                  list={`storage-options-${index}`}
+                  className={`${INPUT} mt-1 w-full`}
+                />
+                <datalist id={`storage-options-${index}`}>
+                  {STORAGE_OPTIONS.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+                {variantError(form.errors, index, 'storage') && (
+                  <span className='mt-1 text-xs text-red-600'>
+                    {variantError(form.errors, index, 'storage')}
+                  </span>
+                )}
+              </div>
+              <div>
+                <label className={LABEL}>
+                  RAM {requireRam && <span className='text-red-500'>*</span>}
+                </label>
+                <Field
+                  name={`variants.${index}.RAM`}
+                  list={`ram-options-${index}`}
+                  className={`${INPUT} mt-1 w-full`}
+                />
+                <datalist id={`ram-options-${index}`}>
+                  {RAM_OPTIONS.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+                {variantError(form.errors, index, 'RAM') && (
+                  <span className='mt-1 text-xs text-red-600'>
+                    {variantError(form.errors, index, 'RAM')}
+                  </span>
+                )}
+              </div>
+              <button
+                type='button'
+                onClick={() => remove(index)}
+                disabled={form.values.variants.length === 1}
+                className='mt-5 rounded-[0.55rem] border border-red-500 bg-white px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40'
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+  </FieldArray>
+)
+
+VariantFields.propTypes = {
+  requireRam: PropTypes.bool.isRequired,
+}
+
 const ModelFormModal = ({
   open,
   model,
@@ -35,19 +149,13 @@ const ModelFormModal = ({
   onClose,
   onSuccess,
 }) => {
-  if (!open) return null
+  if (!open) {
+    return null
+  }
 
   const isEdit = Boolean(model)
   const requireRam = categoryCode === 'CTG1'
-  const variants = model?.variants?.length
-    ? model.variants.map(({ variantId, storage, RAM }) => ({
-        ...(variantId ? { variantId } : {}),
-        storage: storage || '',
-        RAM: RAM || '',
-      }))
-    : model
-      ? [{ storage: model.storage || '', RAM: model.RAM || '' }]
-      : [initialVariant()]
+  const variants = getInitialVariants(model)
 
   const initialValues = {
     name: model?.modelName || '',
@@ -65,8 +173,11 @@ const ModelFormModal = ({
     try {
       const formData = buildModelPayload(values, { brandId, categoryCode })
 
-      if (isEdit) await updateModel(model._id, formData)
-      else await addModel(formData)
+      if (isEdit) {
+        await updateModel(model._id, formData)
+      } else {
+        await addModel(formData)
+      }
 
       toast.success(isEdit ? 'Model updated successfully' : 'Model added successfully')
       onSuccess()
@@ -78,11 +189,6 @@ const ModelFormModal = ({
     } finally {
       setSubmitting(false)
     }
-  }
-
-  const variantError = (errors, index, field) => {
-    const variantErrors = Array.isArray(errors.variants) ? errors.variants[index] : null
-    return variantErrors?.[field]
   }
 
   return (
@@ -127,7 +233,9 @@ const ModelFormModal = ({
                   Model Name <span className='text-red-500'>*</span>
                 </label>
                 <Field name='name' className={`${INPUT} mt-1 w-full`} />
-                {touched.name && errors.name && <span className='mt-1 text-xs text-red-600'>{errors.name}</span>}
+                {touched.name && errors.name && (
+                  <span className='mt-1 text-xs text-red-600'>{errors.name}</span>
+                )}
               </div>
               <div>
                 <label className={LABEL}>Series</label>
@@ -137,84 +245,13 @@ const ModelFormModal = ({
                     <option key={option} value={option} />
                   ))}
                 </datalist>
-                {touched.series && errors.series && <span className='mt-1 text-xs text-red-600'>{errors.series}</span>}
+                {touched.series && errors.series && (
+                  <span className='mt-1 text-xs text-red-600'>{errors.series}</span>
+                )}
               </div>
             </div>
 
-            <FieldArray name='variants'>
-              {({ push, remove }) => (
-                <div>
-                  <div className='mb-2 flex items-center justify-between'>
-                    <h3 className='font-bold text-gray-800'>
-                      Storage / RAM Variants <span className='text-red-500'>*</span>
-                    </h3>
-                    <button
-                      type='button'
-                      onClick={() => push(initialVariant())}
-                      className={`${BTN_OUTLINE} px-3 py-1 text-sm`}
-                    >
-                      + Add Variant
-                    </button>
-                  </div>
-
-                  {typeof errors.variants === 'string' && (
-                    <p className='mb-2 text-xs text-red-600'>{errors.variants}</p>
-                  )}
-
-                  <div className='flex flex-col gap-3'>
-                    {values.variants.map((variant, index) => (
-                      <div
-                        key={index}
-                        className={`grid grid-cols-[1fr_1fr_auto] items-start gap-3 rounded-[0.55rem] border border-primary bg-white p-3 ${SHADOW}`}
-                      >
-                        <div>
-                          <label className={LABEL}>Storage</label>
-                          <Field
-                            name={`variants.${index}.storage`}
-                            list={`storage-options-${index}`}
-                            className={`${INPUT} mt-1 w-full`}
-                          />
-                          <datalist id={`storage-options-${index}`}>
-                            {STORAGE_OPTIONS.map((option) => (
-                              <option key={option} value={option} />
-                            ))}
-                          </datalist>
-                          {variantError(errors, index, 'storage') && (
-                            <span className='mt-1 text-xs text-red-600'>{variantError(errors, index, 'storage')}</span>
-                          )}
-                        </div>
-                        <div>
-                          <label className={LABEL}>
-                            RAM {requireRam && <span className='text-red-500'>*</span>}
-                          </label>
-                          <Field
-                            name={`variants.${index}.RAM`}
-                            list={`ram-options-${index}`}
-                            className={`${INPUT} mt-1 w-full`}
-                          />
-                          <datalist id={`ram-options-${index}`}>
-                            {RAM_OPTIONS.map((option) => (
-                              <option key={option} value={option} />
-                            ))}
-                          </datalist>
-                          {variantError(errors, index, 'RAM') && (
-                            <span className='mt-1 text-xs text-red-600'>{variantError(errors, index, 'RAM')}</span>
-                          )}
-                        </div>
-                        <button
-                          type='button'
-                          onClick={() => remove(index)}
-                          disabled={values.variants.length === 1}
-                          className='mt-5 rounded-[0.55rem] border border-red-500 bg-white px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40'
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </FieldArray>
+            <VariantFields requireRam={requireRam} />
 
             <div>
               <h3 className='mb-3 font-medium text-gray-800'>Photos</h3>
@@ -242,7 +279,7 @@ const ModelFormModal = ({
                 disabled={!isValid || isSubmitting}
                 className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:opacity-50`}
               >
-                {isSubmitting ? 'Saving...' : isEdit ? 'Update' : 'Add'}
+                {getSubmitLabel(isSubmitting, isEdit)}
               </button>
             </div>
           </Form>

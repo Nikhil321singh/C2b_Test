@@ -7,8 +7,20 @@ import { addBrand, buildBrandPayload, updateBrand } from '../../services/modelMa
 import { getApiError, validateBrandForm } from '../../utils/modelManagementValidationUtils'
 import { BTN_OUTLINE, BTN_PRIMARY, INPUT, LABEL } from './constants'
 
+const getSubmitLabel = (isSubmitting, isEdit) => {
+  if (isSubmitting) {
+    return 'Saving...'
+  }
+  if (isEdit) {
+    return 'Update'
+  }
+  return 'Add'
+}
+
 const BrandFormModal = ({ open, brand, deviceType, onClose, onSuccess }) => {
-  if (!open) return null
+  if (!open) {
+    return null
+  }
 
   const isEdit = Boolean(brand)
   const initialValues = {
@@ -21,8 +33,11 @@ const BrandFormModal = ({ open, brand, deviceType, onClose, onSuccess }) => {
     try {
       const formData = buildBrandPayload(values, brand)
 
-      if (isEdit) await updateBrand(formData)
-      else await addBrand(formData)
+      if (isEdit) {
+        await updateBrand(formData)
+      } else {
+        await addBrand(formData)
+      }
 
       toast.success(isEdit ? 'Brand updated successfully' : 'Brand added successfully')
       onSuccess()
@@ -84,7 +99,7 @@ const BrandFormModal = ({ open, brand, deviceType, onClose, onSuccess }) => {
                 disabled={!isValid || isSubmitting}
                 className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:opacity-50`}
               >
-                {isSubmitting ? 'Saving...' : isEdit ? 'Update' : 'Add'}
+                {getSubmitLabel(isSubmitting, isEdit)}
               </button>
             </div>
           </Form>

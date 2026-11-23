@@ -40,7 +40,9 @@ const BrandList = () => {
 
   const filteredBrands = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return brands
+    if (!term) {
+      return brands
+    }
     return brands.filter((brand) => brand.name?.toLowerCase().includes(term))
   }, [brands, search])
 

@@ -4,6 +4,12 @@ import { FaCamera } from 'react-icons/fa'
 import { compressImageFile, validateImageFile, ALLOWED_IMAGE_TYPES } from '../../utils/modelManagementValidationUtils'
 import { LABEL, SHADOW } from './constants'
 
+const UPLOAD_AREA_CLASS = [
+  'flex h-28 w-28 cursor-pointer flex-col items-center justify-center gap-1',
+  'overflow-hidden rounded-[0.55rem] border-2 border-dashed border-primary',
+  `bg-white text-primary hover:bg-rose-50 ${SHADOW}`,
+].join(' ')
+
 const ImageUploadField = ({ label, name, value, error, onChange, required }) => {
   const [preview, setPreview] = useState('')
 
@@ -24,7 +30,9 @@ const ImageUploadField = ({ label, name, value, error, onChange, required }) => 
   const handleChange = async (event) => {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return
+    if (!file) {
+      return
+    }
     const nextFile = ALLOWED_IMAGE_TYPES.includes(file.type) ? await compressImageFile(file) : file
     onChange(name, nextFile)
   }
@@ -35,7 +43,7 @@ const ImageUploadField = ({ label, name, value, error, onChange, required }) => 
         {label} {required && <span className='text-red-500'>*</span>}
       </label>
       <label
-        className={`flex h-28 w-28 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-[0.55rem] border-2 border-dashed border-primary bg-white text-primary hover:bg-rose-50 ${SHADOW}`}
+        className={UPLOAD_AREA_CLASS}
       >
         {preview ? (
           <img src={preview} alt={label} className='h-full w-full object-cover' />

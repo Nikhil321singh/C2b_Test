@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import PropTypes from 'prop-types'
 import { useParams } from 'react-router-dom'
 import { FiEdit2 } from 'react-icons/fi'
 import toast from 'react-hot-toast'
@@ -14,6 +15,158 @@ import {
 } from '../../services/modelManagementService'
 
 const PAGE_LIMIT = 10
+
+const ModelFilters = ({ search, onSearchChange, series, onSeriesChange, seriesOptions, onAddModel }) => (
+  <div className={`${CARD} mb-4 flex flex-wrap items-end justify-between gap-3 p-3 md:p-4`}>
+    <div className='flex flex-wrap gap-3'>
+      <div>
+        <label className={`block ${LABEL}`}>Search model</label>
+        <input
+          type='search'
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder='Search model'
+          className={`${INPUT} mt-1 w-56`}
+        />
+      </div>
+      <div>
+        <label className={`block ${LABEL}`}>Series</label>
+        <select
+          value={series}
+          onChange={(event) => onSeriesChange(event.target.value)}
+          className={`${INPUT} mt-1 w-56`}
+        >
+          <option value=''>All</option>
+          {seriesOptions.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+    <button
+      type='button'
+      onClick={onAddModel}
+      className={BTN_PRIMARY}
+    >
+      + Add Model
+    </button>
+  </div>
+)
+
+ModelFilters.propTypes = {
+  search: PropTypes.string.isRequired,
+  onSearchChange: PropTypes.func.isRequired,
+  series: PropTypes.string.isRequired,
+  onSeriesChange: PropTypes.func.isRequired,
+  seriesOptions: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onAddModel: PropTypes.func.isRequired,
+}
+
+const ModelTable = ({ rows, brandName, page, onEdit, onPreview }) => (
+  <div className={`overflow-x-auto rounded-[0.55rem] border border-primary bg-white ${SHADOW}`}>
+    <table className='w-full min-w-[1000px]'>
+      <thead className='bg-primary text-white'>
+        <tr>
+          <th className={TH}>Sr No.</th>
+          <th className={TH}>Image</th>
+          <th className={TH}>Model Details</th>
+          <th className={TH}>Brand</th>
+          <th className={TH}>Series</th>
+          <th className={TH}>Storage</th>
+          <th className={TH}>RAM</th>
+          <th className={TH}>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 ? (
+          <tr>
+            <td colSpan='8' className={`${TD} py-10 text-gray-500`}>
+              No models found
+            </td>
+          </tr>
+        ) : (
+          rows.map((row, index) => (
+            <tr
+              key={`${row._id}-${row.variantId || index}`}
+              className='border-t bg-white hover:bg-rose-50 even:bg-gray-50'
+            >
+              <td className={TD}>{(page - 1) * PAGE_LIMIT + index + 1}</td>
+              <td className={TD}>
+                {row.image ? (
+                  <button type='button' onClick={() => onPreview(row.image)}>
+                    <img
+                      src={row.image}
+                      alt={row.modelName}
+                      className='mx-auto h-12 w-12 rounded-[0.55rem] border border-primary object-cover'
+                    />
+                  </button>
+                ) : (
+                  '-'
+                )}
+              </td>
+              <td className={`${TD} font-medium`}>{row.modelName}</td>
+              <td className={TD}>{row.brand || brandName}</td>
+              <td className={TD}>{row.series || '-'}</td>
+              <td className={TD}>{row.storage || '-'}</td>
+              <td className={TD}>{row.RAM || '-'}</td>
+              <td className={TD}>
+                <button
+                  type='button'
+                  onClick={() => onEdit(row)}
+                  className='rounded-[0.55rem] border border-primary bg-white p-1.5 text-primary hover:bg-primary hover:text-white'
+                  aria-label={`Edit ${row.modelName}`}
+                >
+                  <FiEdit2 size={16} />
+                </button>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
+  </div>
+)
+
+ModelTable.propTypes = {
+  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
+  brandName: PropTypes.string.isRequired,
+  page: PropTypes.number.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onPreview: PropTypes.func.isRequired,
+}
+
+const ModelPagination = ({ page, totalPages, onPrevious, onNext }) => (
+  <div className='mt-5 flex items-center justify-end gap-3'>
+    <button
+      type='button'
+      onClick={onPrevious}
+      disabled={page <= 1}
+      className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-gray-600 disabled:opacity-100`}
+    >
+      Previous
+    </button>
+    <span className='text-sm font-medium text-gray-600'>
+      Page {page} of {totalPages}
+    </span>
+    <button
+      type='button'
+      onClick={onNext}
+      disabled={page >= totalPages}
+      className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-gray-600 disabled:opacity-100`}
+    >
+      Next
+    </button>
+  </div>
+)
+
+ModelPagination.propTypes = {
+  page: PropTypes.number.isRequired,
+  totalPages: PropTypes.number.isRequired,
+  onPrevious: PropTypes.func.isRequired,
+  onNext: PropTypes.func.isRequired,
+}
 
 const ModelList = () => {
   const { category, brandId } = useParams()
@@ -92,133 +245,35 @@ const ModelList = () => {
       backTo={`/model-management/${category}`}
       loading={loading}
     >
-      <div className={`${CARD} mb-4 flex flex-wrap items-end justify-between gap-3 p-3 md:p-4`}>
-        <div className='flex flex-wrap gap-3'>
-          <div>
-            <label className={`block ${LABEL}`}>Search model</label>
-            <input
-              type='search'
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder='Search model'
-              className={`${INPUT} mt-1 w-56`}
-            />
-          </div>
-          <div>
-            <label className={`block ${LABEL}`}>Series</label>
-            <select
-              value={series}
-              onChange={(event) => setSeries(event.target.value)}
-              className={`${INPUT} mt-1 w-56`}
-            >
-              <option value=''>All</option>
-              {seriesOptions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <button
-          type='button'
-          onClick={() => {
-            setSelectedModel(null)
-            setModalOpen(true)
-          }}
-          className={BTN_PRIMARY}
-        >
-          + Add Model
-        </button>
-      </div>
+      <ModelFilters
+        search={search}
+        onSearchChange={setSearch}
+        series={series}
+        onSeriesChange={setSeries}
+        seriesOptions={seriesOptions}
+        onAddModel={() => {
+          setSelectedModel(null)
+          setModalOpen(true)
+        }}
+      />
 
-      <div className={`overflow-x-auto rounded-[0.55rem] border border-primary bg-white ${SHADOW}`}>
-        <table className='w-full min-w-[1000px]'>
-          <thead className='bg-primary text-white'>
-            <tr>
-              <th className={TH}>Sr No.</th>
-              <th className={TH}>Image</th>
-              <th className={TH}>Model Details</th>
-              <th className={TH}>Brand</th>
-              <th className={TH}>Series</th>
-              <th className={TH}>Storage</th>
-              <th className={TH}>RAM</th>
-              <th className={TH}>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan='8' className={`${TD} py-10 text-gray-500`}>
-                  No models found
-                </td>
-              </tr>
-            ) : (
-              rows.map((row, index) => (
-                <tr
-                  key={`${row._id}-${row.variantId || index}`}
-                  className='border-t bg-white hover:bg-rose-50 even:bg-gray-50'
-                >
-                  <td className={TD}>{(page - 1) * PAGE_LIMIT + index + 1}</td>
-                  <td className={TD}>
-                    {row.image ? (
-                      <button type='button' onClick={() => setPreviewUrl(row.image)}>
-                        <img
-                          src={row.image}
-                          alt={row.modelName}
-                          className='mx-auto h-12 w-12 rounded-[0.55rem] border border-primary object-cover'
-                        />
-                      </button>
-                    ) : (
-                      '-'
-                    )}
-                  </td>
-                  <td className={`${TD} font-medium`}>{row.modelName}</td>
-                  <td className={TD}>{row.brand || brandName}</td>
-                  <td className={TD}>{row.series || '-'}</td>
-                  <td className={TD}>{row.storage || '-'}</td>
-                  <td className={TD}>{row.RAM || '-'}</td>
-                  <td className={TD}>
-                    <button
-                      type='button'
-                      onClick={() => {
-                        setSelectedModel(row)
-                        setModalOpen(true)
-                      }}
-                      className='rounded-[0.55rem] border border-primary bg-white p-1.5 text-primary hover:bg-primary hover:text-white'
-                      aria-label={`Edit ${row.modelName}`}
-                    >
-                      <FiEdit2 size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <ModelTable
+        rows={rows}
+        brandName={brandName}
+        page={page}
+        onEdit={(model) => {
+          setSelectedModel(model)
+          setModalOpen(true)
+        }}
+        onPreview={setPreviewUrl}
+      />
 
-      <div className='mt-5 flex items-center justify-end gap-3'>
-        <button
-          type='button'
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
-          disabled={page <= 1}
-          className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-gray-600 disabled:opacity-100`}
-        >
-          Previous
-        </button>
-        <span className='text-sm font-medium text-gray-600'>
-          Page {page} of {totalPages}
-        </span>
-        <button
-          type='button'
-          onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-          disabled={page >= totalPages}
-          className={`${BTN_PRIMARY} disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-gray-600 disabled:opacity-100`}
-        >
-          Next
-        </button>
-      </div>
+      <ModelPagination
+        page={page}
+        totalPages={totalPages}
+        onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+        onNext={() => setPage((current) => Math.min(totalPages, current + 1))}
+      />
 
       <ModelFormModal
         open={modalOpen}

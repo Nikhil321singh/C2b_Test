@@ -5,17 +5,25 @@ export const MODEL_PHOTO_KEYS = ['front', 'back', 'upFront', 'downFront']
 export const buildCategoryPayload = ({ categoryName, categoryIcon }, category) => {
   const formData = new FormData()
   formData.append('categoryName', (categoryName || '').trim())
-  if (category?.categoryCode) formData.append('categoryCode', category.categoryCode)
-  if (categoryIcon) formData.append('categoryIcon', categoryIcon)
+  if (category?.categoryCode) {
+    formData.append('categoryCode', category.categoryCode)
+  }
+  if (categoryIcon) {
+    formData.append('categoryIcon', categoryIcon)
+  }
   return formData
 }
 
 export const buildBrandPayload = ({ brandName, deviceType, brandImage }, brand) => {
   const formData = new FormData()
-  if (brand?._id) formData.append('brandId', brand._id)
+  if (brand?._id) {
+    formData.append('brandId', brand._id)
+  }
   formData.append('brandName', (brandName || '').trim())
   formData.append('deviceType', deviceType || '')
-  if (brandImage) formData.append('brandImage', brandImage)
+  if (brandImage) {
+    formData.append('brandImage', brandImage)
+  }
   return formData
 }
 
@@ -28,7 +36,9 @@ export const buildModelPayload = ({ name, series, variants, photos }, { brandId,
   formData.append('variants', JSON.stringify(variants || []))
   for (const key of MODEL_PHOTO_KEYS) {
     const photo = photos?.[key]
-    if (photo && typeof photo !== 'string') formData.append(key, photo)
+    if (photo && typeof photo !== 'string') {
+      formData.append(key, photo)
+    }
   }
   return formData
 }

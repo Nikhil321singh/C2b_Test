@@ -5,7 +5,9 @@ import { SHADOW } from './constants'
 const ModelManagementModal = ({ title, onClose, children, wide = false }) => {
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onClose()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
