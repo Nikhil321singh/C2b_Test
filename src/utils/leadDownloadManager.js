@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { downloadExcelLeadsompleted } from './leadExportUtils'
 
-const BATCH_SIZE = 25
+const BATCH_SIZE = 500
 const MAX_RETRIES = 2
 const BATCH_DELAY_MS = 500
 const COMPLETION_DISMISS_MS = 6000
@@ -52,7 +52,7 @@ const runDownload = async (jobStatus, params) => {
       emit()
 
       try {
-        const baseUrl = `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/prospects/findAllSelled`
+        const baseUrl = `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/prospects/findAllSelled/download`
         const query =
           `page=${page}&limit=${BATCH_SIZE}` +
           `&deviceType=${params.deviceType}` +
