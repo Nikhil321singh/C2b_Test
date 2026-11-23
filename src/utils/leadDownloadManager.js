@@ -53,10 +53,16 @@ const runDownload = async (jobStatus, params) => {
 
       try {
         const baseUrl = `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/prospects/findAllSelled`
-        const res = await fetchPageWithRetry(
-          `${baseUrl}?page=${page}&limit=${BATCH_SIZE}&deviceType=${params.deviceType}&startDate=${params.fromDate}&endDate=${params.toDate}&store=${params.store}&status=${params.status || ''}`,
-          { authorization: params.userToken1 },
-        )
+        const query =
+          `page=${page}&limit=${BATCH_SIZE}` +
+          `&deviceType=${params.deviceType}` +
+          `&startDate=${params.fromDate}` +
+          `&endDate=${params.toDate}` +
+          `&store=${params.store}` +
+          `&status=${params.status || ''}`
+        const res = await fetchPageWithRetry(`${baseUrl}?${query}`, {
+          authorization: params.userToken1,
+        })
 
         if (res.data?.data?.length > 0) {
           allRecords.push(...res.data.data)

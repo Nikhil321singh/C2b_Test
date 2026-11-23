@@ -102,24 +102,7 @@ const handleBulkDownloadReceipts = async (fromDate, toDate, tableData) => {
   }
 }
 
-const LeadsCompleted = () => {
-  const [deviceType, setDeviceType] = useState('CTG1')
-  const userToken = sessionStorage.getItem('authToken')
-  const location = useLocation()
-  const isCancelledView =
-    new URLSearchParams(location.search).get('status') === 'Cancelled'
-  const [loading, setLoading] = useState(false)
-  const downloadStatus = useSyncExternalStore(
-    leadDownloadManager.subscribe,
-    leadDownloadManager.getSnapshot,
-  )
-  const downloading = downloadStatus?.status === 'running'
-  const downloadProgress = downloadStatus?.progressText || ''
-  const [sideMenu, setsideMenu] = useState(false)
-  const [currentPage, setCurrentPage] = useState(0)
-  const [tableData, setTableData] = useState([])
-  const [totalCount, setTotalCount] = useState(0)
-  const [maxPages, setMaxPages] = useState(0)
+const useLeadsCompletedFilterState = ({ userToken }) => {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [fromDateDup, setFromDateDup] = useState(iniDate)
@@ -136,15 +119,13 @@ const LeadsCompleted = () => {
   const [reset, setReset] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [filteredStores, setFilteredStores] = useState(storeData)
+
   const saveStore = async () => {
     const temparr = await getStore()
     setStoreData(temparr)
     setFilteredStores(temparr)
   }
-  useEffect(() => {
-    saveStore()
-    getCategories()
-  }, [])
+
   const getCategories = async () => {
     try {
       const { data } = await axios.get(
@@ -156,7 +137,124 @@ const LeadsCompleted = () => {
       setCategories(data.data)
     } catch (err) {}
   }
-  function getSalesData() {
+
+  const handleSearchClear = () => {
+    setSearch('')
+    setSearch1('')
+    setStoreName(ALLstore)
+    setSelStoreId('')
+    setFromDate('')
+    setFromDateDup(iniDate)
+    setToDate('')
+    setToDateDup(new Date().toISOString().split('T')[0])
+    setReset(!reset)
+  }
+
+  const handleStoreChange = (value) => {
+    setStoreDrop(false)
+    console.log(value._id)
+    setSelStoreId(value._id)
+    setStoreName(value.storeName)
+  }
+
+  const handleFromDateChange = (DateTemp, e) => {
+    if (DateTemp === null) {
+      setFromDate('')
+    } else {
+      setFromDate(DateTemp)
+      const formattedDate = new Date(
+        DateTemp.getTime() - DateTemp.getTimezoneOffset() * 60000,
+      )
+        .toISOString()
+        .split('T')[0]
+      setFromDateDup(formattedDate)
+    }
+  }
+
+  const handleToDateChange = (DateTemp) => {
+    if (DateTemp === null) {
+      setToDate('')
+    } else {
+      setToDate(DateTemp)
+      const formattedDate = new Date(
+        DateTemp.getTime() - DateTemp.getTimezoneOffset() * 60000,
+      )
+        .toISOString()
+        .split('T')[0]
+      setToDateDup(formattedDate)
+    }
+  }
+
+  const handleSearch = (e) => {
+    const value = e.target.value
+    setSearchTerm(value)
+
+    if (value === '') {
+      setFilteredStores(storeData)
+    } else {
+      const filtered = storeData.filter((store) =>
+        store.storeName.toLowerCase().includes(value.toLowerCase()),
+      )
+      setFilteredStores(filtered)
+    }
+  }
+
+  useEffect(() => {
+    saveStore()
+    getCategories()
+  }, [])
+
+  return {
+    fromDate,
+    handleFromDateChange,
+    toDate,
+    handleToDateChange,
+    search,
+    setSearch,
+    search1,
+    setSearch1,
+    storeDrop,
+    setStoreDrop,
+    storeName,
+    storeData,
+    handleSearchClear,
+    handleStoreChange,
+    selStoreId,
+    searchTerm,
+    setSearchTerm,
+    handleSearch,
+    filteredStores,
+    categories,
+    fromDateDup,
+    toDateDup,
+    reset,
+  }
+}
+
+const useLeadsCompletedDataState = ({
+  userToken,
+  isCancelledView,
+  currentPage,
+  fromDateDup,
+  toDateDup,
+  selStoreId,
+  search,
+  search1,
+  deviceType,
+  reset,
+}) => {
+  const [loading, setLoading] = useState(false)
+  const downloadStatus = useSyncExternalStore(
+    leadDownloadManager.subscribe,
+    leadDownloadManager.getSnapshot,
+  )
+  const downloading = downloadStatus?.status === 'running'
+  const downloadProgress = downloadStatus?.progressText || ''
+  const [tableData, setTableData] = useState([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [maxPages, setMaxPages] = useState(0)
+
+  const getSalesData = () => {
     setLoading(true)
     const baseUrl = `${
       import.meta.env.VITE_REACT_APP_ENDPOINT
@@ -190,29 +288,6 @@ const LeadsCompleted = () => {
       })
   }
 
-  const handleSearchClear = () => {
-    setSearch('')
-    setSearch1('')
-    setStoreName(ALLstore)
-    setSelStoreId('')
-    setFromDate('')
-    setFromDateDup(iniDate)
-    setToDate('')
-    setToDateDup(new Date().toISOString().split('T')[0])
-    setReset(!reset)
-  }
-
-  const handleStoreChange = (value) => {
-    setStoreDrop(false)
-    console.log(value._id)
-    setSelStoreId(value._id)
-    setStoreName(value.storeName)
-  }
-
-  useEffect(() => {
-    setCurrentPage(0)
-  }, [isCancelledView])
-
   useEffect(() => {
     getSalesData()
   }, [
@@ -226,33 +301,76 @@ const LeadsCompleted = () => {
     isCancelledView,
   ])
 
-  const handleFromDateChange = (DateTemp, e) => {
-    if (DateTemp === null) {
-      setFromDate('')
-    } else {
-      setFromDate(DateTemp)
-      const formattedDate = new Date(
-        DateTemp.getTime() - DateTemp.getTimezoneOffset() * 60000,
-      )
-        .toISOString()
-        .split('T')[0]
-      setFromDateDup(formattedDate)
-    }
+  return {
+    loading,
+    downloading,
+    downloadProgress,
+    tableData,
+    totalCount,
+    maxPages,
+    getSalesData,
   }
+}
 
-  const handleToDateChange = (DateTemp) => {
-    if (DateTemp === null) {
-      setToDate('')
-    } else {
-      setToDate(DateTemp)
-      const formattedDate = new Date(
-        DateTemp.getTime() - DateTemp.getTimezoneOffset() * 60000,
-      )
-        .toISOString()
-        .split('T')[0]
-      setToDateDup(formattedDate)
-    }
-  }
+const useLeadsCompletedState = () => {
+  const [deviceType, setDeviceType] = useState('CTG1')
+  const userToken = sessionStorage.getItem('authToken')
+  const location = useLocation()
+  const isCancelledView =
+    new URLSearchParams(location.search).get('status') === 'Cancelled'
+  const [sideMenu, setsideMenu] = useState(false)
+  const [currentPage, setCurrentPage] = useState(0)
+
+  const {
+    fromDate,
+    handleFromDateChange,
+    toDate,
+    handleToDateChange,
+    search,
+    setSearch,
+    search1,
+    setSearch1,
+    storeDrop,
+    setStoreDrop,
+    storeName,
+    storeData,
+    handleSearchClear,
+    handleStoreChange,
+    selStoreId,
+    searchTerm,
+    setSearchTerm,
+    handleSearch,
+    filteredStores,
+    categories,
+    fromDateDup,
+    toDateDup,
+    reset,
+  } = useLeadsCompletedFilterState({ userToken })
+
+  const {
+    loading,
+    downloading,
+    downloadProgress,
+    tableData,
+    totalCount,
+    maxPages,
+    getSalesData,
+  } = useLeadsCompletedDataState({
+    userToken,
+    isCancelledView,
+    currentPage,
+    fromDateDup,
+    toDateDup,
+    selStoreId,
+    search,
+    search1,
+    deviceType,
+    reset,
+  })
+
+  useEffect(() => {
+    setCurrentPage(0)
+  }, [isCancelledView])
 
   useEffect(() => {
     if (
@@ -266,19 +384,85 @@ const LeadsCompleted = () => {
     }
   }, [search, search1, storeName, selStoreId, fromDateDup])
 
-  const handleSearch = (e) => {
-    const value = e.target.value
-    setSearchTerm(value)
-
-    if (value === '') {
-      setFilteredStores(storeData)
-    } else {
-      const filtered = storeData.filter((store) =>
-        store.storeName.toLowerCase().includes(value.toLowerCase()),
-      )
-      setFilteredStores(filtered)
-    }
+  return {
+    deviceType,
+    setDeviceType,
+    loading,
+    downloading,
+    downloadProgress,
+    setsideMenu,
+    sideMenu,
+    totalCount,
+    fromDate,
+    handleFromDateChange,
+    toDate,
+    handleToDateChange,
+    tableData,
+    setCurrentPage,
+    currentPage,
+    maxPages,
+    search,
+    setSearch,
+    search1,
+    setSearch1,
+    storeDrop,
+    setStoreDrop,
+    storeName,
+    storeData,
+    handleSearchClear,
+    handleStoreChange,
+    getSalesData,
+    isCancelledView,
+    selStoreId,
+    searchTerm,
+    setSearchTerm,
+    handleSearch,
+    filteredStores,
+    categories,
+    fromDateDup,
+    toDateDup,
   }
+}
+
+const LeadsCompleted = () => {
+  const {
+    deviceType,
+    setDeviceType,
+    loading,
+    downloading,
+    downloadProgress,
+    setsideMenu,
+    sideMenu,
+    totalCount,
+    fromDate,
+    handleFromDateChange,
+    toDate,
+    handleToDateChange,
+    tableData,
+    setCurrentPage,
+    currentPage,
+    maxPages,
+    search,
+    setSearch,
+    search1,
+    setSearch1,
+    storeDrop,
+    setStoreDrop,
+    storeName,
+    storeData,
+    handleSearchClear,
+    handleStoreChange,
+    getSalesData,
+    isCancelledView,
+    selStoreId,
+    searchTerm,
+    setSearchTerm,
+    handleSearch,
+    filteredStores,
+    categories,
+    fromDateDup,
+    toDateDup,
+  } = useLeadsCompletedState()
 
   return (
     <SubLeadsCompleted

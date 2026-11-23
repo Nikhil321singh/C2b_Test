@@ -3,6 +3,7 @@ import axios from 'axios'
 import styles from '../DevicePickupDashboard.module.css'
 
 const buttonStyles = 'bg-primary text-white'
+const disabledButtonStyles = 'opacity-50 cursor-not-allowed'
 const updateStatusError = 'Failed to update status'
 const failTextColor = 'text-primary'
 
@@ -94,7 +95,7 @@ export const CancelModal = ({
             onClick={handleCancelSubmit}
             disabled={isReasonInvalid || submitting}
             className={`${buttonStyles} ${
-              isReasonInvalid || submitting ? 'opacity-50 cursor-not-allowed' : ''
+              isReasonInvalid || submitting ? disabledButtonStyles : ''
             }`}
           >
             {submitting ? 'Updating...' : 'Okay'}
@@ -188,7 +189,7 @@ export const HoldModal = ({
             onClick={handleHoldSubmit}
             disabled={submitting}
             className={`${buttonStyles} ${
-              submitting ? 'opacity-50 cursor-not-allowed' : ''
+              submitting ? disabledButtonStyles : ''
             }`}
           >
             {submitting ? 'Updating...' : 'Okay'}
@@ -441,7 +442,7 @@ export const ReholdModal = ({
             onClick={handleReholdSubmit}
             disabled={submitting}
             className={`${buttonStyles} ${
-              submitting ? 'opacity-50 cursor-not-allowed' : ''
+              submitting ? disabledButtonStyles : ''
             }`}
           >
             {submitting ? 'Updating...' : 'Confirm'}
