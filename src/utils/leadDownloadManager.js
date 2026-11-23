@@ -54,7 +54,7 @@ const runDownload = async (jobStatus, params) => {
       try {
         const baseUrl = `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/prospects/findAllSelled`
         const res = await fetchPageWithRetry(
-          `${baseUrl}?page=${page}&limit=${BATCH_SIZE}&deviceType=${params.deviceType}&startDate=${params.fromDate}&endDate=${params.toDate}&store=${params.store}`,
+          `${baseUrl}?page=${page}&limit=${BATCH_SIZE}&deviceType=${params.deviceType}&startDate=${params.fromDate}&endDate=${params.toDate}&store=${params.store}&status=${params.status || ''}`,
           { authorization: params.userToken1 },
         )
 
@@ -96,7 +96,14 @@ const runDownload = async (jobStatus, params) => {
   }, COMPLETION_DISMISS_MS)
 }
 
-const startDownload = ({ totalCount, deviceType, store, fromDate, toDate }) => {
+const startDownload = ({
+  totalCount,
+  deviceType,
+  store,
+  fromDate,
+  toDate,
+  status,
+}) => {
   if (job) {
     return 'duplicate'
   }
@@ -122,6 +129,7 @@ const startDownload = ({ totalCount, deviceType, store, fromDate, toDate }) => {
     store,
     fromDate,
     toDate,
+    status,
     userToken1,
   })
 

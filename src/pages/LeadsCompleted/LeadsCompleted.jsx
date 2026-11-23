@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router-dom'
 import AdminNavbar from '../../components/Admin_Navbar'
 import SideMenu from '../../components/SideMenu'
 import { BeatLoader } from 'react-spinners'
@@ -104,6 +105,9 @@ const handleBulkDownloadReceipts = async (fromDate, toDate, tableData) => {
 const LeadsCompleted = () => {
   const [deviceType, setDeviceType] = useState('CTG1')
   const userToken = sessionStorage.getItem('authToken')
+  const location = useLocation()
+  const isCancelledView =
+    new URLSearchParams(location.search).get('status') === 'Cancelled'
   const [loading, setLoading] = useState(false)
   const downloadStatus = useSyncExternalStore(
     leadDownloadManager.subscribe,
@@ -167,6 +171,9 @@ const LeadsCompleted = () => {
       customerPhone: search1,
       deviceType: deviceType,
     })
+    if (isCancelledView) {
+      queryParams.set('status', 'Cancelled')
+    }
     const endpoint = `${baseUrl}?${queryParams.toString()}`
     axios
       .get(endpoint, {
@@ -203,6 +210,10 @@ const LeadsCompleted = () => {
   }
 
   useEffect(() => {
+    setCurrentPage(0)
+  }, [isCancelledView])
+
+  useEffect(() => {
     getSalesData()
   }, [
     currentPage,
@@ -212,6 +223,7 @@ const LeadsCompleted = () => {
     toDateDup,
     reset,
     deviceType,
+    isCancelledView,
   ])
 
   const handleFromDateChange = (DateTemp, e) => {
@@ -297,6 +309,7 @@ const LeadsCompleted = () => {
       getSalesData={getSalesData}
       deviceType={deviceType}
       setDeviceType={setDeviceType}
+      isCancelledView={isCancelledView}
       selStoreId={selStoreId}
       searchTerm={searchTerm}
       setSearchTerm={setSearchTerm}
@@ -337,6 +350,7 @@ const SubLeadsCompleted = ({
   getSalesData,
   deviceType,
   setDeviceType,
+  isCancelledView,
   selStoreId,
   searchTerm,
   setSearchTerm,
@@ -378,6 +392,7 @@ const SubLeadsCompleted = ({
         totalCount={totalCount}
         deviceType={deviceType}
         selStoreId={selStoreId}
+        isCancelledView={isCancelledView}
         toDate={toDate}
         handleToDateChange={handleToDateChange}
         setStoreDrop={setStoreDrop}
@@ -465,6 +480,7 @@ const SubLeadsCompletedBtns = ({
   totalCount,
   deviceType,
   selStoreId,
+  isCancelledView,
   toDate,
   handleToDateChange,
   setStoreDrop,
@@ -490,6 +506,7 @@ const SubLeadsCompletedBtns = ({
       store: selStoreId,
       fromDate: fromDateDup,
       toDate: toDateDup,
+      status: isCancelledView ? 'Cancelled' : '',
     })
 
     if (result === 'empty') {

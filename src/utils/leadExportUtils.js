@@ -78,6 +78,8 @@ export const downloadExcelLeadsompleted = (apiData) => {
       Price: item.actualPrice,
       'Final Price Offered to Customer': item?.price,
       'Order Id': item?.uniqueCode,
+      Status: item?.status || 'N/A',
+      Reason: item?.reason || 'N/A',
       'IMEI No.': item.documentId?.IMEI,
       ...questionData,
     }

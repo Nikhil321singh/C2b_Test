@@ -17,6 +17,20 @@ import { Share } from '@capacitor/share'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { FileOpener } from '@awesome-cordova-plugins/file-opener'
 import { fetchSignatureAsBase64 } from '../../utils/fetchSignatureAsBase64'
+import {
+  AvailableForPickupModal,
+  CancelModal,
+  HoldModal,
+  ReholdModal,
+} from '../../pages/DevicePickupDashboard/components/StatusModals'
+
+const DEFAULT_ORDER_STATUS = 'Available For Pickup'
+const statusBadgeClass = (status) => {
+  if (status === 'Cancelled') return 'bg-red-100 text-red-600'
+  if (status === 'On Hold') return 'bg-amber-100 text-amber-700'
+  if (status === 'Available For Pickup') return 'bg-green-100 text-green-700'
+  return 'bg-gray-100 text-gray-600'
+}
 
 const purchaseReceiptTitle = 'Purchase Receipt'
 const herePurchaseReceipt = 'Here is your purchase receipt'
@@ -295,11 +309,68 @@ const OrdersCard = ({
   dateTime,
   phonePhoto,
   handleDelete,
+  onRefresh,
 }) => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showAvailableForPickupModal, setShowAvailableForPickupModal] =
+    useState(false)
+  const [showCancelModal, setShowCancelModal] = useState(false)
+  const [showHoldModal, setShowHoldModal] = useState(false)
+  const [showReholdModal, setShowReholdModal] = useState(false)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [statusToast, setStatusToast] = useState(null)
   const deviceSelected = sessionStorage.getItem('DeviceType')
+
+  const loggedInUser = JSON.parse(sessionStorage.getItem('profile') || '{}')
+  const isSalesUser = loggedInUser?.role === 'Sale User'
+  const authToken = sessionStorage.getItem('authToken')
+  const currentStatus = itemData?.status || DEFAULT_ORDER_STATUS
+  const canChangeStatus =
+    isSalesUser && title === 'Order Completed' && currentStatus !== 'Cancelled'
+
+  const noop = () => {}
+
+  const handleStatusUpdated = (message) => {
+    setIsUpdatingStatus(false)
+    setStatusToast({ type: 'success', message })
+    onRefresh?.()
+  }
+
+  const handleStatusError = (message) => {
+    setIsUpdatingStatus(false)
+    setStatusToast({
+      type: 'error',
+      message: message || 'Failed to update status',
+    })
+    onRefresh?.()
+  }
+
+  const handleStatusSelect = (event) => {
+    const nextStatus = event.target.value
+    if (!nextStatus) {
+      return
+    }
+    if (nextStatus === 'Cancelled') {
+      setShowCancelModal(true)
+    } else if (nextStatus === 'On Hold') {
+      setShowHoldModal(true)
+    } else if (nextStatus === 'Re-hold') {
+      setShowReholdModal(true)
+    } else if (nextStatus === 'Available For Pickup') {
+      setShowAvailableForPickupModal(true)
+    }
+    event.target.value = ''
+  }
+
+  useEffect(() => {
+    if (!statusToast) {
+      return undefined
+    }
+    const timer = setTimeout(() => setStatusToast(null), 3500)
+    return () => clearTimeout(timer)
+  }, [statusToast])
 
   useEffect(() => {
     console.log('card')
@@ -430,6 +501,42 @@ const OrdersCard = ({
         </div>
       </div>
 
+      {title === 'Order Completed' && (
+        <div className='flex items-center justify-between gap-2 px-2 py-2 border-b-2 border-gray-300 border-dashed'>
+          <div>
+            <p className='text-sm text-gray-400'>Status</p>
+            <span
+              className={`inline-block mt-1 px-2 py-1 text-xs font-medium rounded-full ${statusBadgeClass(
+                currentStatus,
+              )}`}
+            >
+              {currentStatus}
+            </span>
+            {currentStatus === 'Cancelled' && itemData?.reason && (
+              <p className='mt-1 text-xs text-gray-500'>
+                Reason: {itemData.reason}
+              </p>
+            )}
+          </div>
+          {canChangeStatus && (
+            <select
+              value=''
+              onChange={handleStatusSelect}
+              disabled={isUpdatingStatus}
+              className='px-2 py-1 text-sm border-2 rounded-lg outline-none border-primary text-primary'
+            >
+              <option value=''>Change Status</option>
+              <option value='Available For Pickup'>Available For Pickup</option>
+              <option value='On Hold'>On Hold</option>
+              {currentStatus === 'On Hold' && (
+                <option value='Re-hold'>Re-hold</option>
+              )}
+              <option value='Cancelled'>Cancelled</option>
+            </select>
+          )}
+        </div>
+      )}
+
       <div className='flex flex-wrap justify-between p-2 text-sm font-medium'>
         <div className='w-1/2 '>
           <p className='text-gray-400'>Customer Name</p>
@@ -454,6 +561,87 @@ const OrdersCard = ({
           onCancel={handleDeleteCancelled}
           onConfirm={handleDeleteConfirmed}
         />
+      )}
+
+      {showAvailableForPickupModal && (
+        <AvailableForPickupModal
+          setShowAvailableForPickupModal={setShowAvailableForPickupModal}
+          setIsTableLoaded={setIsUpdatingStatus}
+          token2={authToken}
+          selectedIds={itemData?._id ? [itemData._id] : []}
+          getData={noop}
+          setSelectedIds={noop}
+          setSelectedData={noop}
+          setSelectedRows={noop}
+          setErrorMsg={noop}
+          setSuccessMod={noop}
+          setFailMode={noop}
+          onSuccess={handleStatusUpdated}
+          onError={handleStatusError}
+        />
+      )}
+      {showCancelModal && (
+        <CancelModal
+          setShowCancelModal={setShowCancelModal}
+          setIsTableLoaded={setIsUpdatingStatus}
+          token2={authToken}
+          selectedIds={itemData?._id ? [itemData._id] : []}
+          getData={noop}
+          setSelectedIds={noop}
+          setSelectedData={noop}
+          setSelectedRows={noop}
+          setErrorMsg={noop}
+          setErrorMsg1={noop}
+          setErrorMsg2={noop}
+          setSuccessMod={noop}
+          setFailMode={noop}
+          onSuccess={handleStatusUpdated}
+          onError={handleStatusError}
+        />
+      )}
+      {showHoldModal && (
+        <HoldModal
+          setShowHoldModal={setShowHoldModal}
+          setIsTableLoaded={setIsUpdatingStatus}
+          token2={authToken}
+          selectedIds={itemData?._id ? [itemData._id] : []}
+          getData={noop}
+          setSelectedIds={noop}
+          setSelectedData={noop}
+          setSelectedRows={noop}
+          setErrorMsg={noop}
+          setSuccessMod={noop}
+          setFailMode={noop}
+          onSuccess={handleStatusUpdated}
+          onError={handleStatusError}
+        />
+      )}
+      {showReholdModal && (
+        <ReholdModal
+          setShowReholdModal={setShowReholdModal}
+          setIsTableLoaded={setIsUpdatingStatus}
+          token2={authToken}
+          selectedIds={itemData?._id ? [itemData._id] : []}
+          getData={noop}
+          setSelectedIds={noop}
+          setSelectedData={noop}
+          setSelectedRows={noop}
+          setErrorMsg={noop}
+          setSuccessMod={noop}
+          setFailMode={noop}
+          onSuccess={handleStatusUpdated}
+          onError={handleStatusError}
+        />
+      )}
+
+      {statusToast && (
+        <div
+          className={`fixed top-4 right-4 z-[60] px-4 py-3 text-sm text-white rounded-lg shadow-lg ${
+            statusToast.type === 'success' ? 'bg-green-500' : 'bg-red-500'
+          }`}
+        >
+          {statusToast.message}
+        </div>
       )}
       {title !== 'Order Completed' && !isExpired(dateTime, title) && (
         <div className='flex items-center justify-between gap-2 p-2 font-medium'>
