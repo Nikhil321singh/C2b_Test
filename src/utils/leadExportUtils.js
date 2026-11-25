@@ -99,4 +99,5 @@ export const downloadExcelLeadsompleted = (apiData) => {
     type: fileType,
   })
   saveAs(dataFileLeadsCompleted, 'Leads_Completed' + fileExtension)
+  return excelBufferLeadsCompleted
 }
