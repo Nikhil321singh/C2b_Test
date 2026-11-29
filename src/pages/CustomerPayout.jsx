@@ -3,7 +3,11 @@ import PropTypes from 'prop-types'
 import axios from 'axios'
 import { useParams } from 'react-router-dom'
 import { CgSpinner } from 'react-icons/cg'
-import { getVpaVerificationError } from '../utils/payoutErrorMessages'
+import {
+  getPayoutSubmitError,
+  getVpaVerificationError,
+  isNoResponseError,
+} from '../utils/payoutErrorMessages'
 
 // Customer payout links are public. Keep these requests isolated from the
 // authenticated application's global interceptor, which redirects 401
@@ -146,10 +150,18 @@ VpaForm.propTypes = {
   onSubmit: PropTypes.func.isRequired,
 }
 
-const PayoutStatusPanel = ({ payout }) => {
+// Shown under the button when saving takes long (e.g. a slow server).
+const SLOW_SAVE_HINT_MS = 8000
+
+const PayoutStatusPanel = ({ payout, justSaved }) => {
   const statusTone = getStatusTone(payout.status)
   return (
     <div className={`mt-7 rounded-lg p-4 text-center ${statusTone}`}>
+      {justSaved && (
+        <p className='mb-2 font-semibold text-green-700'>
+          ✓ Your details have been saved.
+        </p>
+      )}
       <p className='font-semibold'>{payout.statusMessage}</p>
       {payout.beneficiaryVpaMasked && (
         <p className='mt-2 text-gray-600'>
@@ -166,6 +178,7 @@ const PayoutStatusPanel = ({ payout }) => {
 }
 
 PayoutStatusPanel.propTypes = {
+  justSaved: PropTypes.bool,
   payout: PropTypes.shape({
     status: PropTypes.string,
     statusMessage: PropTypes.string,
@@ -186,7 +199,45 @@ const CustomerPayout = () => {
   })
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [slowSave, setSlowSave] = useState(false)
+  const [justSaved, setJustSaved] = useState(false)
   const [error, setError] = useState('')
+
+  // While saving takes long, tell the customer to wait instead of looking frozen.
+  useEffect(() => {
+    if (!submitting) {
+      setSlowSave(false)
+      return undefined
+    }
+    const timer = setTimeout(() => setSlowSave(true), SLOW_SAVE_HINT_MS)
+    return () => clearTimeout(timer)
+  }, [submitting])
+
+  const showSaved = (nextPayout) => {
+    setPayout(nextPayout)
+    setJustSaved(true)
+  }
+
+  // A submit that got no answer may still have been saved (e.g. the server
+  // was slow). Check the link's status before showing an error, so a saved
+  // submission is never shown as a failure.
+  const handleSubmitFailure = async (requestError, message) => {
+    if (isNoResponseError(requestError)) {
+      try {
+        const response = await publicPayoutApi.get(
+          `/api/buyback-payouts/public/${token}`,
+        )
+        const latest = response.data.data
+        if (latest && latest.status !== 'AWAITING_VPA') {
+          showSaved(latest)
+          return
+        }
+      } catch {
+        // Still unreachable: fall through to the message below.
+      }
+    }
+    setError(message)
+  }
 
   useEffect(() => {
     publicPayoutApi
@@ -213,9 +264,10 @@ const CustomerPayout = () => {
         `/api/buyback-payouts/public/${token}/vpa`,
         { vpa },
       )
-      setPayout(response.data.data)
+      showSaved(response.data.data)
     } catch (requestError) {
-      setError(
+      await handleSubmitFailure(
+        requestError,
         getVpaVerificationError(
           requestError,
           import.meta.env.VITE_HSBC_UAT_TEST_VPA,
@@ -255,10 +307,11 @@ const CustomerPayout = () => {
           accountName: bank.accountName.trim(),
         },
       )
-      setPayout(response.data.data)
+      showSaved(response.data.data)
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.message || 'Unable to save bank details',
+      await handleSubmitFailure(
+        requestError,
+        getPayoutSubmitError(requestError, 'Unable to save bank details. Please try again.'),
       )
     } finally {
       setSubmitting(false)
@@ -298,7 +351,7 @@ const CustomerPayout = () => {
       />
     )
   } else if (payout) {
-    content = <PayoutStatusPanel payout={payout} />
+    content = <PayoutStatusPanel payout={payout} justSaved={justSaved} />
   }
 
   const footerMessage = isBankTransfer
@@ -318,6 +371,11 @@ const CustomerPayout = () => {
           </p>
         )}
         {content}
+        {submitting && slowSave && (
+          <p className='mt-4 text-center text-sm text-amber-700'>
+            Still saving… please keep this page open.
+          </p>
+        )}
         {error && <p className='mt-5 text-center text-red-600'>{error}</p>}
         <p className='mt-8 text-xs text-center text-gray-500'>{footerMessage}</p>
       </section>
