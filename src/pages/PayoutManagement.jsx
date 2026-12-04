@@ -15,6 +15,11 @@ import {
   PAGE_SIZE,
   useDebouncedValue,
 } from '../components/ListPagination/listPaging'
+import PayoutFilters from '../components/PayoutFilters/PayoutFilters'
+import {
+  EMPTY_PAYOUT_FILTERS,
+  payoutFilterParams,
+} from '../components/PayoutFilters/filterHelpers'
 import {
   formatStatusCheckedAt,
   getPayoutDisplayState,
@@ -780,6 +785,8 @@ const PayoutManagement = () => {
   const limit = PAGE_SIZE
   const [total, setTotal] = useState(0)
   const debouncedSearch = useDebouncedValue(search.trim())
+  const [filters, setFilters] = useState(EMPTY_PAYOUT_FILTERS)
+  const [filterOptions, setFilterOptions] = useState({})
   // Only the newest list request may update the table.
   const latestRequest = useRef(0)
   const [rejectingItem, setRejectingItem] = useState(null)
@@ -792,15 +799,39 @@ const PayoutManagement = () => {
   )
   const token = sessionStorage.getItem('authToken')
 
-  // Search and paging run on the server, over every payout the user may see.
+  // Search, filters and paging run on the server, over every payout the
+  // user may see.
+  const filterParams = useMemo(() => payoutFilterParams(filters), [filters])
   const listParams = useCallback(
     (pageNumber, pageSize) => ({
       page: pageNumber,
       limit: pageSize,
       ...(debouncedSearch ? { search: debouncedSearch } : {}),
+      ...filterParams,
     }),
-    [debouncedSearch]
+    [debouncedSearch, filterParams]
   )
+
+  // Dropdown choices (companies, stores, users) the user may filter by.
+  useEffect(() => {
+    let active = true
+    axios
+      .get(
+        `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/buyback-payouts/filter-options`,
+        { headers: { Authorization: token } }
+      )
+      .then((response) => {
+        if (active) {
+          setFilterOptions(response.data?.data || {})
+        }
+      })
+      .catch(() => {
+        // The status, approval, link and date filters still work without it.
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   const load = useCallback(async () => {
     const requestId = latestRequest.current + 1
@@ -837,10 +868,10 @@ const PayoutManagement = () => {
     }
   }, [token, listParams, page, limit])
 
-  // A new search starts again from the first page.
+  // A new search or filter starts again from the first page.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch])
+  }, [debouncedSearch, filterParams])
 
   useEffect(() => {
     load()
@@ -923,7 +954,7 @@ const PayoutManagement = () => {
     }
   }
 
-  // Export every payout matching the search, not only the page on screen.
+  // Export every payout matching the search and filters, not only the page on screen.
   const EXPORT_PAGE_SIZE = 100
   const EXPORT_MAX_PAGES = 50
   const exportPayouts = async () => {
@@ -1005,6 +1036,13 @@ const PayoutManagement = () => {
           <FaDownload /> Export
         </button>
       </div>
+
+      <PayoutFilters
+        filters={filters}
+        options={filterOptions}
+        onChange={setFilters}
+        onClear={() => setFilters(EMPTY_PAYOUT_FILTERS)}
+      />
 
       {error && <p className='m-4 text-red-600'>{error}</p>}
 
