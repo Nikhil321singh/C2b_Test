@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import axios from 'axios'
 import { BeatLoader } from 'react-spinners'
@@ -16,6 +16,11 @@ import {
   PAGE_SIZE,
   useDebouncedValue,
 } from '../components/ListPagination/listPaging'
+import StorePaymentFilters from '../components/StorePaymentFilters/StorePaymentFilters'
+import {
+  EMPTY_STORE_PAYMENT_FILTERS,
+  storePaymentFilterParams,
+} from '../components/StorePaymentFilters/storePaymentFilterHelpers'
 
 const STATUS_LABELS = {
   PAYMENT_REQUESTED: 'Payment Requested',
@@ -433,6 +438,9 @@ const StorePayments = () => {
   const limit = PAGE_SIZE
   const [total, setTotal] = useState(0)
   const debouncedSearch = useDebouncedValue(search.trim())
+  const [filters, setFilters] = useState(EMPTY_STORE_PAYMENT_FILTERS)
+  const [filterOptions, setFilterOptions] = useState({})
+  const filterParams = useMemo(() => storePaymentFilterParams(filters), [filters])
   // Only the newest list request may update the table.
   const latestRequest = useRef(0)
   const token = sessionStorage.getItem('authToken')
@@ -455,6 +463,7 @@ const StorePayments = () => {
             limit,
             ...(status ? { status } : {}),
             ...(debouncedSearch ? { search: debouncedSearch } : {}),
+            ...filterParams,
           },
         }
       )
@@ -484,12 +493,46 @@ const StorePayments = () => {
         setLoading(false)
       }
     }
-  }, [status, token, page, limit, debouncedSearch])
+  }, [status, token, page, limit, debouncedSearch, filterParams])
 
-  // A new search starts again from the first page.
+  // A new search or filter starts again from the first page.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch])
+  }, [debouncedSearch, filterParams])
+
+  // Dropdown choices: stores (with region and company) and, for Super Admin
+  // and Accounts User, companies. Only those the user may see are returned.
+  useEffect(() => {
+    let active = true
+    axios
+      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments`, {
+        headers: { Authorization: token },
+        params: { page: 0, limit: 1, withStores: 'true' },
+      })
+      .then((response) => {
+        const data = response.data?.data || {}
+        if (active) {
+          setFilterOptions({
+            stores: (data.stores || []).map((store) => ({
+              ...store,
+              _id: String(store._id),
+              companyId: store.companyId ? String(store.companyId) : '',
+            })),
+            companies: (data.companies || []).map((company) => ({
+              ...company,
+              _id: String(company._id),
+            })),
+            canFilterCompany: Boolean(data.canFilterCompany),
+          })
+        }
+      })
+      .catch(() => {
+        // Payment mode and date filters still work without the lists.
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   useEffect(() => {
     load()
@@ -604,6 +647,13 @@ const StorePayments = () => {
         statusDrop={statusDrop}
         onToggleStatusDrop={() => setStatusDrop((previous) => !previous)}
         onRefresh={load}
+      />
+
+      <StorePaymentFilters
+        filters={filters}
+        options={filterOptions}
+        onChange={setFilters}
+        onClear={() => setFilters(EMPTY_STORE_PAYMENT_FILTERS)}
       />
 
       {error && <p className='m-4 text-red-600'>{error}</p>}
