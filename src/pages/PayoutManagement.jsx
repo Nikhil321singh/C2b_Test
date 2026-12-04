@@ -39,6 +39,9 @@ const STATUS_BADGES = {
 
 const STATUS_BADGE = 'inline-block px-2.5 py-0.5 rounded text-xs font-semibold'
 
+// The shared search box is 350px wide; on narrow phones it shrinks to fit.
+const SEARCH_BOX_STYLE = { width: '100%', maxWidth: 350, marginLeft: 0 }
+
 const formatPayoutDate = (value) =>
   value ? new Date(value).toLocaleString('en-IN') : ''
 
@@ -67,6 +70,10 @@ const RECEIPT_LABELS = {
   FAILED: 'Failed',
   NOT_READY: 'Not ready',
 }
+
+// The Actions column stays pinned to the right edge when the table scrolls
+// sideways on smaller laptops.
+const STICKY_ACTIONS = 'sticky right-0 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.3)]'
 
 const TD_CLASS =
   'px-4 py-2 text-sm text-center md:px-6 md:py-3 md:text-base whitespace-nowrap'
@@ -233,6 +240,8 @@ LogisticsCell.propTypes = {
   item: PropTypes.object.isRequired,
 }
 
+const rowBackground = (index) => (index % 2 === 0 ? 'bg-gray-200' : 'bg-white')
+
 const PayoutRow = ({
   item,
   index,
@@ -242,7 +251,7 @@ const PayoutRow = ({
   onView,
   onSendToLogistics,
 }) => (
-  <tr className={index % 2 === 0 ? 'bg-gray-200' : 'bg-white'}>
+  <tr className={rowBackground(index)}>
     <td className={TD_CLASS}>
       <p className='font-medium'>{item.leadId?.uniqueCode || item.leadId?._id}</p>
       <p className='text-xs text-gray-500'>{formatPayoutDate(item.createdAt)}</p>
@@ -337,7 +346,7 @@ const PayoutRow = ({
     <td className={TD_CLASS}>
       <LogisticsCell item={item} />
     </td>
-    <td className={TD_CLASS}>
+    <td className={`${TD_CLASS} ${STICKY_ACTIONS} z-[1] ${rowBackground(index)}`}>
       <PayoutActions
         item={item}
         busyId={busyId}
@@ -384,27 +393,27 @@ const PayoutDetailsModal = ({ item, onClose }) => {
       onClick={onClose}
     >
       <div
-        className='max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl'
+        className='max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:p-5'
         onClick={(event) => event.stopPropagation()}
       >
         <div className='flex items-start justify-between gap-4'>
-          <div>
-            <h2 className='text-xl font-semibold'>
+          <div className='min-w-0'>
+            <h2 className='break-words text-lg font-semibold sm:text-xl'>
               Payout {item.leadId?.uniqueCode || ''}
             </h2>
-            <p className='text-sm text-gray-500'>ID: {item._id}</p>
+            <p className='break-all text-sm text-gray-500'>ID: {item._id}</p>
           </div>
           <button
             type='button'
             onClick={onClose}
-            className='rounded-md border px-3 py-1 text-sm'
+            className='shrink-0 rounded-md border px-3 py-1 text-sm'
           >
             Close
           </button>
         </div>
 
         <h3 className='mt-5 mb-2 font-semibold'>Summary</h3>
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        <div className='grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 md:grid-cols-3'>
           <DetailField label='Amount'>
             ₹{Number(item.amount || 0).toFixed(2)} {item.currency || 'INR'}
           </DetailField>
@@ -427,7 +436,7 @@ const PayoutDetailsModal = ({ item, onClose }) => {
         </div>
 
         <h3 className='mt-5 mb-2 font-semibold'>HSBC references</h3>
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        <div className='grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 md:grid-cols-3'>
           <DetailField label='Order number'>{item.merchantOrderNo}</DetailField>
           <DetailField label='RRN / UTR'>{item.providerTransactionRrn}</DetailField>
           <DetailField label='HSBC reference'>{item.providerReferenceNo}</DetailField>
@@ -443,7 +452,7 @@ const PayoutDetailsModal = ({ item, onClose }) => {
         </div>
 
         <h3 className='mt-5 mb-2 font-semibold'>Approval, receipt &amp; notifications</h3>
-        <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        <div className='grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 md:grid-cols-3'>
           <DetailField label='Approval'>
             {item.approval?.required
               ? item.approval?.status || 'PENDING'
@@ -585,10 +594,17 @@ const PayoutActions = ({
   onReject,
   onView,
   onSendToLogistics,
+  inCard,
 }) => {
   const disabled = busyId === item._id
   return (
-    <div className='flex justify-center gap-1.5 whitespace-nowrap'>
+    <div
+      className={
+        inCard
+          ? 'flex flex-wrap gap-2 [&>button]:min-h-[36px] [&>button]:flex-1 [&>button]:whitespace-nowrap'
+          : 'flex justify-center gap-1.5 whitespace-nowrap'
+      }
+    >
       <button
         type='button'
         onClick={() => onView(item)}
@@ -663,6 +679,136 @@ PayoutActions.propTypes = {
   onReject: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
   onSendToLogistics: PropTypes.func.isRequired,
+  inCard: PropTypes.bool,
+}
+
+PayoutActions.defaultProps = { inCard: false }
+
+const CardField = ({ label, children }) => (
+  <div className='min-w-0'>
+    <dt className='text-xs text-gray-500'>{label}</dt>
+    <dd className='break-words text-sm font-medium text-gray-900'>{children || '-'}</dd>
+  </div>
+)
+
+CardField.propTypes = {
+  label: PropTypes.string.isRequired,
+  children: PropTypes.node,
+}
+
+// Phones and tablets: one card per payout instead of the wide table.
+const PayoutCard = ({
+  item,
+  busyId,
+  onAction,
+  onReject,
+  onView,
+  onSendToLogistics,
+}) => (
+  <div className='flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm'>
+    <div className='flex items-start justify-between gap-2'>
+      <div className='min-w-0'>
+        <p className='break-words font-semibold'>
+          {item.leadId?.uniqueCode || item.leadId?._id}
+        </p>
+        <p className='text-xs text-gray-500'>{formatPayoutDate(item.createdAt)}</p>
+      </div>
+      <p className='shrink-0 text-lg font-semibold'>
+        ₹{Number(item.amount).toFixed(2)}
+      </p>
+    </div>
+    <div className='flex flex-wrap gap-1.5'>
+      <span
+        className={`${STATUS_BADGE} ${
+          PROVIDER_BADGES[item.provider] || 'bg-gray-100 text-gray-800'
+        }`}
+      >
+        {providerLabel(item)}
+      </span>
+      <span
+        className={`${STATUS_BADGE} ${
+          STATUS_BADGES[item.status] || 'bg-gray-100 text-gray-800'
+        }`}
+      >
+        {getPayoutDisplayState(item).statusLabel}
+      </span>
+      <span
+        className={`${STATUS_BADGE} ${
+          RECEIPT_BADGES[item.receiptState] || 'bg-gray-100 text-gray-800'
+        }`}
+      >
+        Receipt: {RECEIPT_LABELS[item.receiptState] || item.receiptState || '-'}
+      </span>
+    </div>
+    {(item.providerResponseCode || item.providerStatus) && (
+      <p className='text-xs text-gray-600'>
+        HSBC: {[item.providerResponseCode, item.providerStatus].filter(Boolean).join(' / ')}
+        {item.providerMessage ? ` — ${item.providerMessage}` : ''}
+      </p>
+    )}
+    {item.status === 'FAILED' && item.statusMessage && (
+      <p className='text-xs text-red-700'>{item.statusMessage}</p>
+    )}
+    <dl className='grid grid-cols-2 gap-x-3 gap-y-2'>
+      <CardField label='Store'>{item.storeId?.storeName}</CardField>
+      <CardField label='Sales person'>{userLabel(item.initiatedBy)}</CardField>
+      <CardField label='Approval'>
+        {item.approval?.required
+          ? `${item.approval?.status || 'PENDING'}${
+              item.approval?.decidedBy ? ` by ${userLabel(item.approval.decidedBy)}` : ''
+            }`
+          : 'Not required'}
+      </CardField>
+      <CardField label='Payout to'>
+        {isBankTransfer(item) ? item.beneficiaryAccountMasked : item.beneficiaryVpaMasked}
+      </CardField>
+      <CardField label='Order no.'>
+        <span className='break-words'>{item.merchantOrderNo}</span>
+      </CardField>
+      <CardField label='RRN'>
+        <span className='break-words'>{item.providerTransactionRrn}</span>
+      </CardField>
+      <CardField label='Paid on'>
+        {item.paidAt
+          ? `${formatPayoutDate(item.paidAt)}${
+              item.paymentClaimedBy ? ` by ${userLabel(item.paymentClaimedBy)}` : ''
+            }`
+          : ''}
+      </CardField>
+      <CardField label='Logistics'>
+        {item.logistics?.lotId
+          ? `${item.logistics.lotCode || 'In logistics'}${
+              item.logistics.automatic ? ' (automatic)' : ''
+            }`
+          : item.status === 'SUCCESS'
+            ? 'Not sent'
+            : ''}
+      </CardField>
+      {item.lastStatusCheckedAt && (
+        <CardField label='Last checked'>
+          {formatStatusCheckedAt(item.lastStatusCheckedAt)}
+        </CardField>
+      )}
+    </dl>
+    <PayoutActions
+      item={item}
+      busyId={busyId}
+      onAction={onAction}
+      onReject={onReject}
+      onView={onView}
+      onSendToLogistics={onSendToLogistics}
+      inCard
+    />
+  </div>
+)
+
+PayoutCard.propTypes = {
+  item: PropTypes.object.isRequired,
+  busyId: PropTypes.string.isRequired,
+  onAction: PropTypes.func.isRequired,
+  onReject: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onSendToLogistics: PropTypes.func.isRequired,
 }
 
 const SendToLogisticsModal = ({ item, busy, onClose, onSubmit }) => {
@@ -671,7 +817,7 @@ const SendToLogisticsModal = ({ item, busy, onClose, onSubmit }) => {
   }
   return (
     <div className='fixed inset-0 z-[60] grid place-items-center bg-black/50 px-4'>
-      <div className='w-full max-w-md rounded-lg bg-white p-5 shadow-xl'>
+      <div className='max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:p-5'>
         <h2 className='text-xl font-semibold'>Send device to logistics</h2>
         <p className='mt-2 text-sm text-gray-600'>
           The customer has been paid. This hands the device to the logistics team
@@ -690,7 +836,7 @@ const SendToLogisticsModal = ({ item, busy, onClose, onSubmit }) => {
             {providerLabel(item)} · {formatPayoutDate(item.paidAt) || '-'}
           </dd>
         </dl>
-        <div className='mt-4 flex justify-end gap-2'>
+        <div className='mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
           <button
             type='button'
             disabled={busy}
@@ -726,7 +872,7 @@ const RejectPayoutModal = ({ item, remarks, setRemarks, busy, onClose, onSubmit 
   }
   return (
     <div className='fixed inset-0 z-[60] grid place-items-center bg-black/50 px-4'>
-      <div className='w-full max-w-md rounded-lg bg-white p-5 shadow-xl'>
+      <div className='max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:p-5'>
         <h2 className='text-xl font-semibold'>Reject customer payout</h2>
         <p className='mt-2 text-sm text-gray-600'>
           Enter the reason for rejecting {item.leadId?.uniqueCode || 'this payout'}.
@@ -742,7 +888,7 @@ const RejectPayoutModal = ({ item, remarks, setRemarks, busy, onClose, onSubmit 
           placeholder='Rejection remark (required)'
         />
         <p className='mt-1 text-right text-xs text-gray-500'>{remarks.length}/250</p>
-        <div className='mt-4 flex justify-end gap-2'>
+        <div className='mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
           <button
             type='button'
             disabled={busy}
@@ -1002,19 +1148,19 @@ const PayoutManagement = () => {
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
 
       <div className='pt-1 pb-2 px-4 md:pt-2 md:px-8'>
-        <h1 className='text-3xl font-semibold'>Customer Payouts</h1>
+        <h1 className='text-2xl font-semibold sm:text-3xl'>Customer Payouts</h1>
         <p className='text-gray-600'>
           Approve, initiate and reconcile HSBC payouts (UPI, IMPS &amp; NEFT).
         </p>
       </div>
 
       {/* TOP FILTER BAR */}
-      <div className='flex flex-wrap gap-2 items-center justify-center mt-2'>
-        <div className={styles.search_bar_wrap}>
+      <div className='flex flex-wrap gap-2 items-center justify-center mt-2 px-2'>
+        <div className={styles.search_bar_wrap} style={SEARCH_BOX_STYLE}>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className='text-sm'
+            className='text-sm min-w-0'
             placeholder='Search lead, store, order no, status...'
           />
           <IoMdSearch size={25} />
@@ -1046,13 +1192,37 @@ const PayoutManagement = () => {
 
       {error && <p className='m-4 text-red-600'>{error}</p>}
 
-      <div className='m-2 md:m-5'>
+      {/* Phones and tablets: cards */}
+      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+        {items.map((item) => (
+          <PayoutCard
+            key={item._id}
+            item={item}
+            busyId={busyId}
+            onAction={action}
+            onReject={openRejectModal}
+            onView={(row) => setViewingId(String(row._id))}
+            onSendToLogistics={openLogisticsModal}
+          />
+        ))}
+        {!loading && items.length === 0 && (
+          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+            No payouts found.
+          </p>
+        )}
+      </div>
+
+      {/* Laptops and desktops: table */}
+      <div className='m-2 hidden md:m-5 lg:block'>
         <div className='overflow-x-auto border border-gray-300 rounded-md'>
         <table className='w-full'>
           <thead className='bg-primary text-white'>
             <tr className='align-top'>
               {TABLE_HEADERS.map((header) => (
-                <th key={header} className={TH_CLASS}>
+                <th
+                  key={header}
+                  className={header === 'Actions' ? `${TH_CLASS} ${STICKY_ACTIONS} z-10 bg-primary` : TH_CLASS}
+                >
                   {header}
                 </th>
               ))}

@@ -42,6 +42,9 @@ const STATUS_FILTERS = [
 ]
 
 const BADGE = 'inline-block px-2 py-0.5 rounded-md text-xs font-medium'
+
+// The shared search box is 350px wide; on narrow phones it shrinks to fit.
+const SEARCH_BOX_STYLE = { width: '100%', maxWidth: 350, marginLeft: 0 }
 const BADGE_GREEN = 'bg-green-100 text-green-700 border border-green-300'
 const BADGE_AMBER = 'bg-amber-100 text-amber-700 border border-amber-300'
 const BADGE_RED = 'bg-red-100 text-red-700 border border-red-300'
@@ -82,17 +85,17 @@ const FilterBar = ({
   onToggleStatusDrop,
   onRefresh,
 }) => (
-  <div className='flex flex-wrap gap-2 items-center justify-center mt-5'>
-    <div className={styles.search_bar_wrap}>
+  <div className='flex flex-wrap gap-2 items-center justify-center mt-5 px-2'>
+    <div className={styles.search_bar_wrap} style={SEARCH_BOX_STYLE}>
       <input
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
-        className='text-sm'
+        className='text-sm min-w-0'
         placeholder='Search lot code, store or amount...'
       />
       <IoMdSearch size={25} />
     </div>
-    <div className='relative w-[250px]'>
+    <div className='relative w-full sm:w-[250px]'>
       <div className={styless.filter_button} onClick={onToggleStatusDrop}>
         <p className='truncate'>
           {STATUS_FILTERS.find((s) => s.value === status)?.label ||
@@ -144,7 +147,7 @@ const PaymentsTableHeader = () => (
       <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>Requested By</th>
       <th className='p-2 min-w-[170px] text-sm md:p-3 md:text-base'>Paid</th>
       <th className='p-2 min-w-[110px] text-sm md:p-3 md:text-base'>Email</th>
-      <th className='p-2 min-w-[300px] text-sm md:p-3 md:text-base'>Actions</th>
+      <th className='sticky right-0 z-10 bg-primary p-2 min-w-[220px] text-sm md:p-3 md:text-base shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.3)]'>Actions</th>
     </tr>
   </thead>
 )
@@ -228,7 +231,8 @@ EmailCell.propTypes = {
   item: PropTypes.object.isRequired,
 }
 
-const ActionsCell = ({
+// The buttons a row may show; used by the table cell and the phone card.
+const ActionButtons = ({
   item,
   busyId,
   canAccountAction,
@@ -237,6 +241,7 @@ const ActionsCell = ({
   onFlag,
   onUnflag,
   onMarkPaid,
+  inCard,
 }) => {
   const buttons = [
     <button
@@ -288,15 +293,44 @@ const ActionsCell = ({
   }
 
   return (
-    <td className='p-2 text-sm text-center md:p-3 md:text-base'>
-      <div className='flex justify-center gap-1.5 whitespace-nowrap'>
-        {buttons}
-      </div>
-    </td>
+    <div
+      className={
+        inCard
+          ? 'flex flex-wrap gap-2 [&>button]:min-h-[36px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:text-sm'
+          : 'flex justify-center gap-1.5 whitespace-nowrap'
+      }
+    >
+      {buttons}
+    </div>
   )
 }
 
+ActionButtons.propTypes = {
+  item: PropTypes.object.isRequired,
+  busyId: PropTypes.string.isRequired,
+  canAccountAction: PropTypes.bool.isRequired,
+  canMarkPaid: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onFlag: PropTypes.func.isRequired,
+  onUnflag: PropTypes.func.isRequired,
+  onMarkPaid: PropTypes.func.isRequired,
+  inCard: PropTypes.bool,
+}
+
+ActionButtons.defaultProps = { inCard: false }
+
+// Pinned to the right edge so the buttons stay visible when the table
+// scrolls sideways on smaller laptops.
+const ActionsCell = ({ rowClass, ...props }) => (
+  <td
+    className={`sticky right-0 z-[1] p-2 text-sm text-center md:p-3 md:text-base shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.3)] ${rowClass}`}
+  >
+    <ActionButtons {...props} />
+  </td>
+)
+
 ActionsCell.propTypes = {
+  rowClass: PropTypes.string.isRequired,
   item: PropTypes.object.isRequired,
   busyId: PropTypes.string.isRequired,
   canAccountAction: PropTypes.bool.isRequired,
@@ -306,6 +340,8 @@ ActionsCell.propTypes = {
   onUnflag: PropTypes.func.isRequired,
   onMarkPaid: PropTypes.func.isRequired,
 }
+
+const rowBackground = (index) => (index % 2 === 0 ? 'bg-gray-200' : 'bg-white')
 
 const PaymentsRow = ({
   item,
@@ -318,7 +354,7 @@ const PaymentsRow = ({
   onUnflag,
   onMarkPaid,
 }) => (
-  <tr className={index % 2 === 0 ? 'bg-gray-200' : ''}>
+  <tr className={rowBackground(index)}>
     <td className='p-2 text-sm text-left md:p-3 md:text-base'>
       <p className='font-medium whitespace-nowrap'>{item.uniqueCode}</p>
       {item.requestedAt && (
@@ -348,6 +384,7 @@ const PaymentsRow = ({
     <PaidCell item={item} />
     <EmailCell item={item} />
     <ActionsCell
+      rowClass={rowBackground(index)}
       item={item}
       busyId={busyId}
       canAccountAction={canAccountAction}
@@ -372,23 +409,122 @@ PaymentsRow.propTypes = {
   onMarkPaid: PropTypes.func.isRequired,
 }
 
+const CardField = ({ label, children }) => (
+  <div className='min-w-0'>
+    <dt className='text-xs text-gray-500'>{label}</dt>
+    <dd className='break-words text-sm font-medium text-gray-900'>{children || '-'}</dd>
+  </div>
+)
+
+CardField.propTypes = {
+  label: PropTypes.string.isRequired,
+  children: PropTypes.node,
+}
+
+// Phones and tablets: one card per request instead of the wide table.
+const PaymentCard = ({ item, ...actionProps }) => (
+  <div className='flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm'>
+    <div className='flex items-start justify-between gap-2'>
+      <div className='min-w-0'>
+        <p className='break-words font-semibold'>{item.uniqueCode}</p>
+        {item.requestedAt && (
+          <p className='text-xs text-gray-500'>
+            {new Date(item.requestedAt).toLocaleString('en-IN')}
+          </p>
+        )}
+      </div>
+      <p className='shrink-0 text-lg font-semibold'>
+        ₹{Number(item.totalAmount || 0).toFixed(2)}
+      </p>
+    </div>
+    <div className='flex flex-wrap gap-1.5'>
+      <span
+        className={`${BADGE} ${
+          PAYMENT_STATUS_BADGES[item.paymentStatus] || BADGE_GRAY
+        }`}
+      >
+        {STATUS_LABELS[item.paymentStatus] || item.paymentStatus}
+      </span>
+      <span
+        className={`${BADGE} ${
+          EMAIL_BADGES[item.notification?.state] || BADGE_GRAY
+        }`}
+      >
+        Email: {item.notification?.state || 'NOT SENT'}
+      </span>
+    </div>
+    {item.flag?.reason && (
+      <p className='text-xs text-red-600'>{item.flag.reason}</p>
+    )}
+    <dl className='grid grid-cols-2 gap-x-3 gap-y-2'>
+      <CardField label='Store'>{item.storeId?.storeName}</CardField>
+      <CardField label='Devices'>{String(item.totalDevice ?? '')}</CardField>
+      <CardField label='Mode'>
+        {MODE_LABELS[item.paymentMode] || item.paymentMode}
+      </CardField>
+      <CardField label='Requested by'>{personName(item.userId)}</CardField>
+      {item.paymentStatus === 'PAYMENT_DONE' && (
+        <>
+          <CardField label='Paid on'>
+            {item.paidAt ? new Date(item.paidAt).toLocaleString('en-IN') : ''}
+          </CardField>
+          <CardField label='Paid by'>{personName(item.paidBy)}</CardField>
+          <CardField label='Reference'>
+            <span className='break-words'>{item.paymentReference}</span>
+          </CardField>
+          {isUrl(item.paymentReceipt) && (
+            <CardField label='Receipt'>
+              <a
+                href={item.paymentReceipt}
+                target='_blank'
+                rel='noreferrer'
+                className='text-primary underline'
+              >
+                View receipt
+              </a>
+            </CardField>
+          )}
+        </>
+      )}
+    </dl>
+    <ActionButtons item={item} {...actionProps} inCard />
+  </div>
+)
+
+PaymentCard.propTypes = {
+  item: PropTypes.object.isRequired,
+  busyId: PropTypes.string.isRequired,
+  canAccountAction: PropTypes.bool.isRequired,
+  canMarkPaid: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onFlag: PropTypes.func.isRequired,
+  onUnflag: PropTypes.func.isRequired,
+  onMarkPaid: PropTypes.func.isRequired,
+}
+
 const PaymentDetailModal = ({ selected, onClose }) => {
   if (!selected) {
     return null
   }
   return (
     <div className='fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4'>
-      <div className='bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6'>
-        <div className='flex justify-between mb-4'>
-          <div>
-            <h2 className='text-xl font-semibold'>{selected.uniqueCode}</h2>
+      <div className='bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-4 sm:p-6'>
+        <div className='flex justify-between gap-3 mb-4'>
+          <div className='min-w-0'>
+            <h2 className='break-words text-lg font-semibold sm:text-xl'>{selected.uniqueCode}</h2>
             <p className='text-sm text-gray-500'>
               Read-only request and audit detail
             </p>
           </div>
-          <button onClick={onClose}>Close</button>
+          <button
+            type='button'
+            onClick={onClose}
+            className='shrink-0 self-start rounded-md border px-3 py-1 text-sm'
+          >
+            Close
+          </button>
         </div>
-        <div className='grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-5'>
+        <div className='grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-5'>
           <p>Store: {selected.storeId?.storeName || '-'}</p>
           <p>Devices: {selected.totalDevice}</p>
           <p>Amount: ₹{Number(selected.totalAmount).toFixed(2)}</p>
@@ -402,7 +538,7 @@ const PaymentDetailModal = ({ selected, onClose }) => {
               className='border rounded-lg p-3 text-sm'
             >
               <p className='font-medium'>{entry.action}</p>
-              <p className='text-gray-500'>
+              <p className='break-words text-gray-500'>
                 {entry.timestamp
                   ? new Date(entry.timestamp).toLocaleString('en-IN')
                   : '-'}
@@ -629,7 +765,7 @@ const StorePayments = () => {
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
 
       <div className='pt-1 pb-2 px-4 md:pt-2 md:px-8'>
-        <h1 className='text-3xl font-semibold'>Store Payments</h1>
+        <h1 className='text-2xl font-semibold sm:text-3xl'>Store Payments</h1>
         <p className='text-gray-600'>
           Accounts queue and payment confirmation.
         </p>
@@ -666,7 +802,30 @@ const StorePayments = () => {
         </div>
       )}
 
-      <div className='m-2 overflow-x-auto md:m-5'>
+      {/* Phones and tablets: cards */}
+      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+        {items.map((item) => (
+          <PaymentCard
+            key={item._id}
+            item={item}
+            busyId={busyId}
+            canAccountAction={canAccountAction}
+            canMarkPaid={canMarkPaid}
+            onView={view}
+            onFlag={flag}
+            onUnflag={unflag}
+            onMarkPaid={markPaid}
+          />
+        ))}
+        {!loading && items.length === 0 && (
+          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+            No store payment requests found.
+          </p>
+        )}
+      </div>
+
+      {/* Laptops and desktops: table */}
+      <div className='m-2 hidden overflow-x-auto md:m-5 lg:block'>
         <table className='w-full border border-primary'>
           <PaymentsTableHeader />
           <tbody>
