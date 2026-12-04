@@ -33,12 +33,12 @@ const getFilteredRoles = (isSuperAdmin, isCompanyAdmin, isAdminManager) => {
   if (isSuperAdmin) {
     return role.filter((r) => r !== USER_ROLES.TECHNICIAN)
   } else if (isCompanyAdmin) {
+    // Accounts User sees every company, so only Super Admin can assign it.
     return role.filter(
       (r) =>
         r === USER_ROLES.ADMIN_MANAGER ||
         r === USER_ROLES.MANAGER ||
         r === USER_ROLES.STORE_ADMIN ||
-        r === USER_ROLES.ACCOUNTS_USER ||
         r === USER_ROLES.TECHNICIAN ||
         r === USER_ROLES.SALE_USER
     )
