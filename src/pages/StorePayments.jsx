@@ -731,8 +731,10 @@ const StorePayments = () => {
     }
   }
 
+  // Sub Admin: Super Admin's actions; the list holds only their companies.
   const canMarkPaid = (item) =>
     profile.role === USER_ROLES.SUPER_ADMIN ||
+    profile.role === USER_ROLES.SUB_ADMIN ||
     (profile.role === USER_ROLES.ACCOUNTS_USER &&
       item.paymentMode === 'COMPANY_ACCOUNTS') ||
     (profile.role === USER_ROLES.MANAGER &&
@@ -740,7 +742,8 @@ const StorePayments = () => {
 
   const canAccountAction =
     profile.role === USER_ROLES.ACCOUNTS_USER ||
-    profile.role === USER_ROLES.SUPER_ADMIN
+    profile.role === USER_ROLES.SUPER_ADMIN ||
+    profile.role === USER_ROLES.SUB_ADMIN
 
   return (
     <div>

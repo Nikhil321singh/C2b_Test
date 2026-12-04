@@ -109,6 +109,7 @@ const redirectUser = (role, navigate) => {
       navigate('/adminmodels')
       break
     case 'Admin Manager':
+    case 'Sub Admin':
     case 'Company Admin':
     case 'Manager':
     case 'Store Admin':

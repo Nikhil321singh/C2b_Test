@@ -10,6 +10,7 @@ import CompanyTable from './CompanyTable'
 import CompanyListingModals from './CompanyListingModals'
 import { handleDownload } from './excelUtils'
 import { toast } from 'react-hot-toast'
+import { USER_ROLES } from '../../constants/roleConstants'
 
 const pageLimit = 10
 
@@ -181,11 +182,14 @@ const useCompanyBulkActions = ({ token, onTableReload, onStatusReload }) => {
 const SearchActionBar = ({
   searchValue, setSearchValue, getDataBySearch, pricingFilter, setPricingFilter,
   searchParams, setSearchParams, navigate, loadStatuses, onExportConfig, totalCount,
+  canAddCompany = true,
 }) => (
   <div className='flex gap-2 justify-center mt-5 flex-wrap'>
-    <button className={styles.bulkdown_button} onClick={() => navigate('/companylisting')}>
-      <IoMdAdd size={24} /> Add Company
-    </button>
+    {canAddCompany && (
+      <button className={styles.bulkdown_button} onClick={() => navigate('/companylisting')}>
+        <IoMdAdd size={24} /> Add Company
+      </button>
+    )}
     <div className={styles.search_bar_wrap}>
       <input value={searchValue} onChange={(e) => setSearchValue(e.target.value)} placeholder='Search...' />
       <IoMdSearch size={25} onClick={getDataBySearch} />
@@ -348,6 +352,10 @@ const CompanyTableSection = ({
 const CompanyListingDetails = () => {
   const token = sessionStorage.getItem('authToken')
   const navigate = useNavigate()
+  // Sub Admin: sees and edits the assigned companies; only Super Admin adds
+  // or deletes companies.
+  const isSubAdmin =
+    JSON.parse(sessionStorage.getItem('profile') || 'null')?.role === USER_ROLES.SUB_ADMIN
 
   const [tableData, setTableData] = useState()
   const [currentPage, setCurrentPage] = useState(0)
@@ -487,6 +495,7 @@ const CompanyListingDetails = () => {
         {...{ searchValue, setSearchValue, getDataBySearch, pricingFilter,
           setPricingFilter, searchParams, setSearchParams, navigate,
           loadStatuses, onExportConfig, totalCount }}
+        canAddCompany={!isSubAdmin}
       />
 
       <BulkActionBar {...{ selectedIds, handleBulkToggle, handleBulkAadharToggle, handleBulkPayoutToggle, isBulkLoading, setSelectedIds }} />
@@ -522,7 +531,8 @@ const CompanyListingDetails = () => {
       />
 
       <CompanyTableSection
-        {...{ tableData, pricingFilter, pricingStatusMap, editHandler, deleteConfHandler,
+        {...{ tableData, pricingFilter, pricingStatusMap, editHandler,
+          deleteConfHandler: isSubAdmin ? null : deleteConfHandler,
           openViewDocsModal, openUploadPriceModal, setCurrentPage, currentPage,
           maxPages, selectedIds, setSelectedIds }}
       />

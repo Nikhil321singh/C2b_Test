@@ -382,7 +382,8 @@ const buildCompanyFormData = (formValues, canConfigurePayout) => {
 
 const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
   const profile = JSON.parse(sessionStorage.getItem('profile') || '{}')
-  const canConfigurePayout = profile?.role === 'Super Admin'
+  // Sub Admin: only their assigned companies reach this screen.
+  const canConfigurePayout = ['Super Admin', 'Sub Admin'].includes(profile?.role)
   const [isTableLoading, setIsTableLoading] = useState(false);
   const [formValues, setFormValues] = useState({
     ...companyData,

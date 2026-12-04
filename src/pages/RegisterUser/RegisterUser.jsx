@@ -24,6 +24,7 @@ const initForm = {
   city: '',
   address: '',
   companyId: '',
+  assignedCompanies: [],
 }
 
 const applyCompanyForAdmin = (
@@ -40,6 +41,8 @@ const applyCompanyForAdmin = (
   }
 }
 
+// Super Admin: every company. Sub Admin: the backend returns only the
+// companies assigned to them.
 const fetchCompaniesIfSuperAdmin = async (
   isSuperAdmin,
   token,
@@ -50,7 +53,7 @@ const fetchCompaniesIfSuperAdmin = async (
   }
   const response = await axios.get(
     `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/company/findAll`,
-    { headers: { Authorization: token } }
+    { headers: { Authorization: token }, params: { limit: 1000 } }
   )
   setCompanies(response.data.result || [])
 }
@@ -82,6 +85,15 @@ const buildRegisterUserPayload = (formData, LoggedInUser, isCompanyAdmin) => {
 
   const payload = { ...formData, companyId: finalCompanyId }
 
+  // Sub Admin: no store; the first ticked company is their main company.
+  if (formData.role === USER_ROLES.SUB_ADMIN) {
+    delete payload.storeId
+    delete payload.assignedStores
+    payload.companyId = formData.assignedCompanies[0]
+    return payload
+  }
+  delete payload.assignedCompanies
+
   if (
     formData.role === USER_ROLES.ADMIN_MANAGER ||
     formData.role === USER_ROLES.MANAGER ||
@@ -107,6 +119,7 @@ const RegisterUser = () => {
   const LoggedInUser = JSON.parse(sessionStorage.getItem('profile'))
 
   const isSuperAdmin = LoggedInUser?.role === USER_ROLES.SUPER_ADMIN
+  const isSubAdmin = LoggedInUser?.role === USER_ROLES.SUB_ADMIN
   const isCompanyAdmin = LoggedInUser?.role === USER_ROLES.COMPANY_ADMIN
   const isAdminManager = LoggedInUser?.role === USER_ROLES.ADMIN_MANAGER
 
@@ -135,10 +148,10 @@ const RegisterUser = () => {
   }, [isCompanyAdmin, isAdminManager, LoggedInUser])
 
   useEffect(() => {
-    fetchCompaniesIfSuperAdmin(isSuperAdmin, token, setCompanies).catch(
+    fetchCompaniesIfSuperAdmin(isSuperAdmin || isSubAdmin, token, setCompanies).catch(
       console.error
     )
-  }, [token, isSuperAdmin])
+  }, [token, isSuperAdmin, isSubAdmin])
 
   useEffect(() => {
     fetchStoresByCompanyId(formData.companyId, token, setStores)
@@ -169,7 +182,19 @@ const RegisterUser = () => {
   const submitHandler = async (event) => {
     event.preventDefault()
 
-    if (!formData.companyId) {
+    if (
+      formData.role === USER_ROLES.SUB_ADMIN &&
+      !(formData.assignedCompanies || []).length
+    ) {
+      setModal({
+        open: true,
+        success: false,
+        msg: 'Please tick at least one company for the Sub Admin',
+      })
+      return
+    }
+
+    if (formData.role !== USER_ROLES.SUB_ADMIN && !formData.companyId) {
       setModal({
         open: true,
         success: false,
@@ -268,6 +293,7 @@ const RegisterUser = () => {
             handleChange={handleChange}
             storeData={storeData}
             isSuperAdmin={isSuperAdmin}
+            isSubAdmin={isSubAdmin}
             isCompanyAdmin={isCompanyAdmin}
             isAdminManager={isAdminManager}
             errMsg={errMsg}

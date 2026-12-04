@@ -22,7 +22,8 @@ const TechnicianWiseReport = () => {
   const [fromDateDup, setFromDateDup] = useState(null)
   const [toDateDup, setToDateDup] = useState(null)
   const LoggedInUser = JSON.parse(sessionStorage.getItem('profile'))
-  const isSuperAdmin = LoggedInUser?.role === 'Super Admin'
+  // Sub Admin: same filters, limited by the backend to the assigned companies.
+  const isSuperAdmin = ['Super Admin', 'Sub Admin'].includes(LoggedInUser?.role)
 
   const getTableData = () => {
     setLoading(true)

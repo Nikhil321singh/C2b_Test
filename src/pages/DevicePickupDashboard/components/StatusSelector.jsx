@@ -21,7 +21,7 @@ const StatusSelector = ({
       <option value='On Hold'>On Hold</option>
       <option value='Cancelled'>Cancelled</option>
     </select>
-    {['Super Admin', 'Company Admin', 'Manager', 'Store Admin', 'Admin'].includes(
+    {['Super Admin', 'Sub Admin', 'Company Admin', 'Manager', 'Store Admin', 'Admin'].includes(
       userRole
     ) && (
       <button

@@ -64,7 +64,8 @@ const usePickupHistory = () => {
   const firsttime = useRef(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [filteredStores, setFilteredStores] = useState(storeData)
-  const isSuperAdmin = userRole === 'Super Admin'
+  // Sub Admin: same filters, limited by the backend to the assigned companies.
+  const isSuperAdmin = ['Super Admin', 'Sub Admin'].includes(userRole)
 
   const getData = () => {
     setIsTableLoaded(true)

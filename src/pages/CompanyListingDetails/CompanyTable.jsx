@@ -76,14 +76,16 @@ const CompanyTableRow = ({
         >
           Edit
         </button>
-        <button
-          className={`${styles.acpt_btn}`}
-          onClick={() => {
-            deleteConfHandler(data)
-          }}
-        >
-          Delete
-        </button>
+        {deleteConfHandler && (
+          <button
+            className={`${styles.acpt_btn}`}
+            onClick={() => {
+              deleteConfHandler(data)
+            }}
+          >
+            Delete
+          </button>
+        )}
         <button
           className='bg-blue-500 text-white px-2 py-1 text-xs rounded hover:bg-blue-600 flex items-center justify-center gap-1'
           onClick={() => {

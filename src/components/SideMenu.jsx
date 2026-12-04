@@ -18,6 +18,7 @@ const useNavigationHandlers = (setsideMenu, sideMenu, profile) => {
       profile.role === USER_ROLES.ADMIN_MANAGER ||
       profile.role === USER_ROLES.MANAGER ||
       profile.role === USER_ROLES.COMPANY_ADMIN ||
+      profile.role === USER_ROLES.SUB_ADMIN ||
       profile.role === USER_ROLES.STORE_ADMIN
     ) {
       navigate('/customertable')
@@ -47,7 +48,10 @@ const useNavigationHandlers = (setsideMenu, sideMenu, profile) => {
     handleProfile: createNavigationHandler('/profile'),
     handleRegister: createNavigationHandler('/registeruser'),
     handleStoreListing: createNavigationHandler('/storelisting'),
-    handleCompanyListing: createNavigationHandler('/companylisting'),
+    handleCompanyListing: createNavigationHandler(
+      // Sub Admin cannot add companies: open the list of assigned companies.
+      profile.role === USER_ROLES.SUB_ADMIN ? '/companylistingdetails' : '/companylisting',
+    ),
     handleTechnician: createNavigationHandler('/technicianwisereport'),
     handleStoreReport: createNavigationHandler('/storewisereport'),
     adminDashboard: createNavigationHandler('/admindashboard'),
@@ -70,6 +74,7 @@ function SideMenu({ setsideMenu, sideMenu }) {
   return (
     <>
       {(profile.role === USER_ROLES.SUPER_ADMIN ||
+        profile.role === USER_ROLES.SUB_ADMIN ||
         profile.role === USER_ROLES.COMPANY_ADMIN ||
         profile.role === USER_ROLES.SUPER_ADMIN_UNICORN) && (
         <SuperAdminProfile sideMenu={sideMenu} profile={profile} {...handlers} />
@@ -225,11 +230,15 @@ const SuperAdminProfile = ({
 }) => {
   const isCompanyAdmin = profile.role === USER_ROLES.COMPANY_ADMIN
   const isSuperAdmin = profile.role === USER_ROLES.SUPER_ADMIN
+  // Sub Admin: their assigned companies. Settings shared by every company
+  // (pricing, coupons, dynamic pricing, warehouse) stay with Super Admin.
+  const isSubAdmin = profile.role === USER_ROLES.SUB_ADMIN
+  const showsGlobalSettings = !isCompanyAdmin && !isSubAdmin
   return (
     <MenuPanel sideMenu={sideMenu}>
       <MenuItem onClick={handleHome}>Home</MenuItem>
       <MenuItem onClick={handleProfile}>Profile</MenuItem>
-      {!isCompanyAdmin && <MenuItem onClick={handleGrade}>Grade Pricing</MenuItem>}
+      {showsGlobalSettings && <MenuItem onClick={handleGrade}>Grade Pricing</MenuItem>}
       <MenuItem onClick={handleRegister}>Register User</MenuItem>
       <MenuItem onClick={handleBulkUploadHistory}>Bulk Upload History</MenuItem>
       <MenuItem onClick={handleStoreListing}>Store Listing</MenuItem>
@@ -237,10 +246,14 @@ const SuperAdminProfile = ({
       <MenuItem onClick={handlePayoutManagement}>Customer Payouts</MenuItem>
       <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
       <MenuItem onClick={handleQuoteTracking}>Quote Tracking</MenuItem>
-      {!isCompanyAdmin && <MenuItem onClick={handleCouponManagement}>Coupon Management</MenuItem>}
+      {showsGlobalSettings && <MenuItem onClick={handleCouponManagement}>Coupon Management</MenuItem>}
       <MenuItem onClick={handleTable}>Customer Table</MenuItem>
-      {!isCompanyAdmin && <MenuItem onClick={handleCompanyListing}>Company Listing</MenuItem>}
-      {!isCompanyAdmin && <MenuItem onClick={handleDynamicPricing}>Dynamic Pricing</MenuItem>}
+      {!isCompanyAdmin && (
+        <MenuItem onClick={handleCompanyListing}>
+          {isSubAdmin ? 'My Companies' : 'Company Listing'}
+        </MenuItem>
+      )}
+      {showsGlobalSettings && <MenuItem onClick={handleDynamicPricing}>Dynamic Pricing</MenuItem>}
       <MenuItem onClick={handlpickup}>Pickup & Cancel Device</MenuItem>
       {isSuperAdmin && <MenuItem onClick={handleLogistics}>Warehouse & Logistics</MenuItem>}
       <MenuItem onClick={handleTechnician}>Technician Report</MenuItem>

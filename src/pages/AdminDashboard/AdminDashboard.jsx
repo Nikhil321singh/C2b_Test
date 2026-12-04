@@ -36,7 +36,8 @@ const AdminDashboard = () => {
   } = useAdminReport();
 
   const LoggedInUser = JSON.parse(sessionStorage.getItem("profile"));
-  const isSuperAdmin = LoggedInUser?.role === "Super Admin";
+  // Sub Admin: same filters, limited by the backend to the assigned companies.
+  const isSuperAdmin = ["Super Admin", "Sub Admin"].includes(LoggedInUser?.role);
 
   const handleFromDateChange = (date) => {
     setFromDate(date);

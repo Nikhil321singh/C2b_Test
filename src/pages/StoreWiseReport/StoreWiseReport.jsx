@@ -261,7 +261,8 @@ const useStoreMetadata = (token) => {
 const StoreWiseReport = () => {
   const token = sessionStorage.getItem('authToken')
   const LoggedInUser = JSON.parse(sessionStorage.getItem('profile'))
-  const isSuperAdmin = LoggedInUser?.role === 'Super Admin'
+  // Sub Admin: same filters, limited by the backend to the assigned companies.
+  const isSuperAdmin = ['Super Admin', 'Sub Admin'].includes(LoggedInUser?.role)
   const [currentPage, setCurrentPage] = useState(0)
   const [storeName, setStoreName] = useState(ALLstore)
   const [storeId, setStoreId] = useState('')

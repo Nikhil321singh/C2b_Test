@@ -4,9 +4,11 @@ import axios from "axios";
 import { IoClose } from "react-icons/io5";
 import { FaAngleDown } from "react-icons/fa6";
 import { USER_ROLES } from "../../constants/roleConstants";
+import { CompanyChecklist } from "../../pages/RegisterUser/UserForm";
 
 const defaultRoles = [
   "Super Admin",
+  "Sub Admin",
   "Company Admin",
   "Admin Manager",
   "Technician",
@@ -27,16 +29,32 @@ const role = [
     "Manager",
     "Store Admin",
     "Accounts User",
+    "Sub Admin",
   ]),
+];
+
+// Roles only Super Admin may give (they reach more than one company).
+const SUPER_ADMIN_ONLY_ROLES = [
+  USER_ROLES.SUPER_ADMIN,
+  USER_ROLES.SUB_ADMIN,
+  USER_ROLES.ACCOUNTS_USER,
 ];
 
 /* -------------------- Helper Functions (Extracted) -------------------- */
 
 // Filter roles based on logged-in user
-const getFilteredRoles = (isSuperAdmin, isCompanyAdmin, isAdminManager) => {
+const getFilteredRoles = (isSuperAdmin, isCompanyAdmin, isAdminManager, isSubAdmin) => {
   if (isSuperAdmin) {
     // Super Admin can see all roles except Technician
     return role.filter((r) => r !== USER_ROLES.TECHNICIAN);
+  } else if (isSubAdmin) {
+    // Every company role, inside the companies assigned to the Sub Admin.
+    return role.filter(
+      (r) =>
+        !SUPER_ADMIN_ONLY_ROLES.includes(r) &&
+        r !== USER_ROLES.SUPER_ADMIN_UNICORN &&
+        r !== USER_ROLES.ADMIN_MANAGER_UNICORN
+    );
   } else if (isCompanyAdmin) {
     // Accounts User sees every company, so only Super Admin can assign it.
     // Company Admin can only see: Admin Manager, Technician, Sale User
@@ -73,6 +91,7 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
   const token = sessionStorage.getItem("authToken");
   const LoggedInUser = JSON.parse(sessionStorage.getItem("profile"));
   const isSuperAdmin = LoggedInUser?.role === USER_ROLES.SUPER_ADMIN;
+  const isSubAdmin = LoggedInUser?.role === USER_ROLES.SUB_ADMIN;
   const isCompanyAdmin = LoggedInUser?.role === USER_ROLES.COMPANY_ADMIN;
   const isAdminManager = LoggedInUser?.role === USER_ROLES.ADMIN_MANAGER;
 
@@ -88,6 +107,9 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
       initialData.assignedStores = initialData.assignedStores || [];
     }
     initialData.storeId = initialData.storeId || "";
+    initialData.assignedCompanies = (initialData.assignedCompanies || []).map(
+      (company) => String(company?._id || company)
+    );
     return initialData;
   });
   const [apiMessage, setApiMessage] = useState("");
@@ -116,15 +138,17 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
     }
   };
 
+  // Super Admin: every company. Sub Admin: the backend returns only the
+  // companies assigned to them.
   const getCompany = async () => {
-    if (!isSuperAdmin) {
+    if (!isSuperAdmin && !isSubAdmin) {
       return;
     }
     setIsTableLoaded(true);
     try {
       const response = await axios.get(
         `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/company/findAll`,
-        { headers: { Authorization: token } }
+        { headers: { Authorization: token }, params: { limit: 1000 } }
       );
       setCompanyData(response.data.result || []);
     } catch (error) {
@@ -181,6 +205,11 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
 
   const submitHandler = (event) => {
     event.preventDefault();
+    const isSubAdminUser = formData.role === USER_ROLES.SUB_ADMIN;
+    if (isSubAdminUser && !(formData.assignedCompanies || []).length) {
+      setApiMessage("Please tick at least one company for the Sub Admin");
+      return;
+    }
     setIsTableLoaded(true);
 
     // For Company Admin/Admin Manager, ensure their company ID is used
@@ -202,6 +231,11 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
       address: formData.address,
     };
 
+    // Sub Admin: only Super Admin sees this; the backend checks it again.
+    if (isSuperAdmin && isSubAdminUser) {
+      payload.assignedCompanies = formData.assignedCompanies;
+    }
+
     // Add store fields based on role
     if (
       formData.role === USER_ROLES.ADMIN_MANAGER ||
@@ -212,6 +246,7 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
       payload.storeId = "";
     } else if (
       formData.role !== USER_ROLES.SUPER_ADMIN &&
+      formData.role !== USER_ROLES.SUB_ADMIN &&
       formData.role !== USER_ROLES.COMPANY_ADMIN &&
       formData.role !== USER_ROLES.ACCOUNTS_USER
     ) {
@@ -271,6 +306,7 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
         storeData={storeData}
         response={apiMessage}
         isSuperAdmin={isSuperAdmin}
+        isSubAdmin={isSubAdmin}
         isCompanyAdmin={isCompanyAdmin}
         isAdminManager={isAdminManager}
       />
@@ -290,6 +326,7 @@ const RegisterUserEditForm = ({
   storeData,
   response,
   isSuperAdmin,
+  isSubAdmin,
   isCompanyAdmin,
   isAdminManager,
 }) => {
@@ -313,6 +350,7 @@ const RegisterUserEditForm = ({
         setIsGrest={setIsGrest}
         response={response}
         isSuperAdmin={isSuperAdmin}
+        isSubAdmin={isSubAdmin}
         isCompanyAdmin={isCompanyAdmin}
         isAdminManager={isAdminManager}
       />
@@ -320,7 +358,7 @@ const RegisterUserEditForm = ({
   );
 };
 
-const FormFields = ({ formData, handleChange, companyData, isSuperAdmin }) => (
+const FormFields = ({ formData, handleChange, companyData, isSuperAdmin, isSubAdmin }) => (
   <>
     <label className="flex flex-col gap-2 w-[70%]">
       <span className="font-medium text-xl">First name*</span>
@@ -375,7 +413,7 @@ const FormFields = ({ formData, handleChange, companyData, isSuperAdmin }) => (
         required
       />
     </label>
-    {isSuperAdmin && (
+    {(isSuperAdmin || isSubAdmin) && formData.role !== USER_ROLES.SUB_ADMIN && (
       <label className="flex flex-col w-[70%] gap-2">
         <span className="font-medium text-xl">Company*</span>
         <select
@@ -407,22 +445,25 @@ const StoreFields = ({
   handleStoreToggle,
   dropdownRef,
   isSuperAdmin,
+  isSubAdmin,
   isCompanyAdmin,
   isAdminManager,
 }) => {
+  const canPickStores = isSuperAdmin || isSubAdmin || isCompanyAdmin || isAdminManager;
   const showAssignedStores =
-    (isSuperAdmin || isCompanyAdmin || isAdminManager) &&
+    canPickStores &&
     (formData.role === USER_ROLES.ADMIN_MANAGER ||
       formData.role === USER_ROLES.MANAGER ||
       formData.role === USER_ROLES.TECHNICIAN);
 
   const showSingleStore =
-    (isSuperAdmin || isCompanyAdmin || isAdminManager) &&
+    canPickStores &&
     formData.role &&
     formData.role !== USER_ROLES.ADMIN_MANAGER &&
     formData.role !== USER_ROLES.MANAGER &&
     formData.role !== USER_ROLES.TECHNICIAN &&
     formData.role !== USER_ROLES.SUPER_ADMIN &&
+    formData.role !== USER_ROLES.SUB_ADMIN &&
     formData.role !== USER_ROLES.COMPANY_ADMIN &&
     formData.role !== USER_ROLES.ACCOUNTS_USER;
 
@@ -510,6 +551,7 @@ const RegisterUserEditSub = ({
   setIsGrest,
   response,
   isSuperAdmin,
+  isSubAdmin,
   isCompanyAdmin,
   isAdminManager,
 }) => {
@@ -537,7 +579,8 @@ const RegisterUserEditSub = ({
   const filteredRoles = getFilteredRoles(
     isSuperAdmin,
     isCompanyAdmin,
-    isAdminManager
+    isAdminManager,
+    isSubAdmin
   );
 
   return (
@@ -557,6 +600,7 @@ const RegisterUserEditSub = ({
           handleChange={handleChange}
           companyData={companyData}
           isSuperAdmin={isSuperAdmin}
+          isSubAdmin={isSubAdmin}
         />
         <StoreFields
           formData={formData}
@@ -567,6 +611,7 @@ const RegisterUserEditSub = ({
           handleStoreToggle={handleStoreToggle}
           dropdownRef={dropdownRef}
           isSuperAdmin={isSuperAdmin}
+          isSubAdmin={isSubAdmin}
           isCompanyAdmin={isCompanyAdmin}
           isAdminManager={isAdminManager}
         />
@@ -588,6 +633,13 @@ const RegisterUserEditSub = ({
             ))}
           </select>
         </label>
+        {isSuperAdmin && formData.role === USER_ROLES.SUB_ADMIN && (
+          <CompanyChecklist
+            formData={formData}
+            companies={companyData}
+            setFormData={setFormData}
+          />
+        )}
         <label className="flex flex-col w-[70%] gap-2">
           <span className="font-medium text-xl">City</span>
           <input

@@ -5,6 +5,7 @@ import { USER_ROLES } from '../../constants/roleConstants'
 
 const defaultRoles = [
   'Super Admin',
+  'Sub Admin',
   'Company Admin',
   'Admin Manager',
   'Technician',
@@ -25,13 +26,29 @@ const role = [
     'Manager',
     'Store Admin',
     'Accounts User',
+    'Sub Admin',
   ]),
 ]
 
+// Roles only Super Admin may give (they reach more than one company).
+const SUPER_ADMIN_ONLY_ROLES = [
+  USER_ROLES.SUPER_ADMIN,
+  USER_ROLES.SUB_ADMIN,
+  USER_ROLES.ACCOUNTS_USER,
+]
+
 // Helper function to filter roles based on logged-in user
-const getFilteredRoles = (isSuperAdmin, isCompanyAdmin, isAdminManager) => {
+const getFilteredRoles = (isSuperAdmin, isCompanyAdmin, isAdminManager, isSubAdmin) => {
   if (isSuperAdmin) {
     return role.filter((r) => r !== USER_ROLES.TECHNICIAN)
+  } else if (isSubAdmin) {
+    // Every company role, inside the companies assigned to the Sub Admin.
+    return role.filter(
+      (r) =>
+        !SUPER_ADMIN_ONLY_ROLES.includes(r) &&
+        r !== USER_ROLES.SUPER_ADMIN_UNICORN &&
+        r !== USER_ROLES.ADMIN_MANAGER_UNICORN
+    )
   } else if (isCompanyAdmin) {
     // Accounts User sees every company, so only Super Admin can assign it.
     return role.filter(
@@ -159,9 +176,63 @@ const BasicFields = ({ formData, handleChange, showUserPassword, setShowUserPass
   </>
 )
 
-const CompanyAndRoleFields = ({ formData, handleChange, companies, isSuperAdmin, filteredRoles }) => (
+// Sub Admin: Super Admin ticks one or more companies.
+export const CompanyChecklist = ({ formData, companies, setFormData }) => {
+  const picked = formData.assignedCompanies || []
+  const toggle = (id) =>
+    setFormData({
+      ...formData,
+      assignedCompanies: picked.includes(id)
+        ? picked.filter((item) => item !== id)
+        : [...picked, id],
+    })
+  return (
+    <div className='flex flex-col w-[70%] gap-2'>
+      <span className='font-medium text-xl'>Companies*</span>
+      <span className='text-sm text-gray-600'>
+        The Sub Admin sees and manages only the companies ticked here.
+      </span>
+      <div className='max-h-60 overflow-y-auto rounded-lg border-2 bg-white'>
+        {companies.length === 0 ? (
+          <div className='p-3 text-gray-500'>No companies found</div>
+        ) : (
+          companies.map((company) => (
+            <label
+              key={company._id}
+              className='flex cursor-pointer items-center gap-2 p-2 hover:bg-gray-100'
+            >
+              <input
+                type='checkbox'
+                checked={picked.includes(company._id)}
+                onChange={() => toggle(company._id)}
+                className='h-4 w-4 cursor-pointer accent-primary'
+              />
+              <span className='text-base'>
+                {company.name}
+                {company.companyCode ? ` (${company.companyCode})` : ''}
+              </span>
+            </label>
+          ))
+        )}
+      </div>
+      <span className='text-sm text-gray-600'>
+        {picked.length} {picked.length === 1 ? 'company' : 'companies'} selected
+      </span>
+    </div>
+  )
+}
+
+const CompanyAndRoleFields = ({
+  formData,
+  handleChange,
+  companies,
+  isSuperAdmin,
+  isSubAdmin,
+  filteredRoles,
+  setFormData,
+}) => (
   <>
-    {isSuperAdmin && (
+    {(isSuperAdmin || isSubAdmin) && formData.role !== USER_ROLES.SUB_ADMIN && (
       <label className='flex flex-col w-[70%] gap-2'>
         <span className='font-medium text-xl'>Company*</span>
         <select
@@ -199,6 +270,9 @@ const CompanyAndRoleFields = ({ formData, handleChange, companies, isSuperAdmin,
         ))}
       </select>
     </label>
+    {isSuperAdmin && formData.role === USER_ROLES.SUB_ADMIN && (
+      <CompanyChecklist formData={formData} companies={companies} setFormData={setFormData} />
+    )}
   </>
 )
 
@@ -303,6 +377,7 @@ const shouldShowSingleStore = (userRole, formDataRole) =>
   formDataRole !== USER_ROLES.MANAGER &&
   formDataRole !== USER_ROLES.TECHNICIAN &&
   formDataRole !== USER_ROLES.SUPER_ADMIN &&
+  formDataRole !== USER_ROLES.SUB_ADMIN &&
   formDataRole !== USER_ROLES.COMPANY_ADMIN &&
   formDataRole !== USER_ROLES.ACCOUNTS_USER
 
@@ -311,6 +386,7 @@ const StoreSelectionFields = ({
   handleChange,
   stores,
   isSuperAdmin,
+  isSubAdmin,
   isCompanyAdmin,
   isAdminManager,
   showStoreDropdown,
@@ -318,7 +394,7 @@ const StoreSelectionFields = ({
   handleStoreToggle,
   dropdownRef,
 }) => {
-  const hasStorePermission = isSuperAdmin || isCompanyAdmin || isAdminManager
+  const hasStorePermission = isSuperAdmin || isSubAdmin || isCompanyAdmin || isAdminManager
 
   if (!hasStorePermission) {
     return null
@@ -350,11 +426,12 @@ const UserForm = ({
   handleChange,
   storeData,
   isSuperAdmin,
+  isSubAdmin = false,
   isCompanyAdmin,
   isAdminManager,
   errMsg,
   isValid,
-  setPasswordFocus,
+  setPasswordFocus = () => {},
   companies = [],
   stores = [],
   setFormData,
@@ -381,7 +458,7 @@ const UserForm = ({
     setFormData({ ...formData, assignedStores: updatedStores })
   }
 
-  const filteredRoles = getFilteredRoles(isSuperAdmin, isCompanyAdmin, isAdminManager)
+  const filteredRoles = getFilteredRoles(isSuperAdmin, isCompanyAdmin, isAdminManager, isSubAdmin)
 
   return (
     <form
@@ -403,13 +480,16 @@ const UserForm = ({
         handleChange={handleChange}
         companies={companies}
         isSuperAdmin={isSuperAdmin}
+        isSubAdmin={isSubAdmin}
         filteredRoles={filteredRoles}
+        setFormData={setFormData}
       />
       <StoreSelectionFields
         formData={formData}
         handleChange={handleChange}
         stores={stores}
         isSuperAdmin={isSuperAdmin}
+        isSubAdmin={isSubAdmin}
         isCompanyAdmin={isCompanyAdmin}
         isAdminManager={isAdminManager}
         showStoreDropdown={showStoreDropdown}

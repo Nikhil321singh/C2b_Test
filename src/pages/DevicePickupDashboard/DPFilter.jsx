@@ -68,7 +68,7 @@ const DPFilter = ({
   const [searchTerm, setSearchTerm] = useState("");
   const [filteredStores, setFilteredStores] = useState(storeData);
   const LoggedInUser = JSON.parse(sessionStorage.getItem("profile"));
-  const showRegionStoreFilters = ["Super Admin", "Company Admin"].includes(
+  const showRegionStoreFilters = ["Super Admin", "Sub Admin", "Company Admin"].includes(
     LoggedInUser?.role,
   );
   const dispatch = useDispatch();
