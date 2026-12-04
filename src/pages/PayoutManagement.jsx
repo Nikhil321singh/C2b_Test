@@ -17,6 +17,11 @@ import {
 } from '../components/ListPagination/listPaging'
 import PayoutFilters from '../components/PayoutFilters/PayoutFilters'
 import DataCard, { CardField } from '../components/DataCard/DataCard'
+import LogisticsStatusBadge from '../components/LogisticsStatus/LogisticsStatusBadge'
+import {
+  NOT_SENT,
+  logisticsStatusText,
+} from '../components/LogisticsStatus/logisticsStatusHelpers'
 import {
   EMPTY_PAYOUT_FILTERS,
   payoutFilterParams,
@@ -91,6 +96,7 @@ const TABLE_HEADERS = [
   'Paid On',
   'Receipt',
   'Logistics',
+  'Logistics Status',
   'Actions',
 ]
 
@@ -203,7 +209,15 @@ const toExportRow = (item) => ({
   'Logistics Lot': item.logistics?.lotCode || '',
   'Sent To Logistics': formatPayoutDate(item.logistics?.assignedAt),
   'Sent To Logistics By': logisticsBy(item.logistics),
+  'Logistics Status': payoutLogisticsStatus(item) || '',
 })
+
+// Shipment stage from Warehouse & Logistics. "Not Sent" only matters once the
+// payment has succeeded; before that the column shows "-".
+const payoutLogisticsStatus = (item) =>
+  item.logisticsStatus === NOT_SENT && item.status !== 'SUCCESS'
+    ? ''
+    : logisticsStatusText(item.logisticsStatus)
 
 const LogisticsCell = ({ item }) => {
   if (item.logistics?.lotId) {
@@ -345,6 +359,9 @@ const PayoutRow = ({
     </td>
     <td className={TD_CLASS}>
       <LogisticsCell item={item} />
+    </td>
+    <td className={TD_CLASS}>
+      <LogisticsStatusBadge status={payoutLogisticsStatus(item)} />
     </td>
     <td className={TD_CLASS}>
       <PayoutActions
@@ -780,6 +797,9 @@ const PayoutCard = ({
         : item.status === 'SUCCESS'
           ? 'Not sent'
           : ''}
+    </CardField>
+    <CardField label='Logistics status'>
+      <LogisticsStatusBadge status={payoutLogisticsStatus(item)} />
     </CardField>
     {item.lastStatusCheckedAt && (
       <CardField label='Last checked'>

@@ -18,6 +18,7 @@ import {
 } from '../components/ListPagination/listPaging'
 import StorePaymentFilters from '../components/StorePaymentFilters/StorePaymentFilters'
 import DataCard, { CardField } from '../components/DataCard/DataCard'
+import LogisticsStatusBadge from '../components/LogisticsStatus/LogisticsStatusBadge'
 import {
   EMPTY_STORE_PAYMENT_FILTERS,
   storePaymentFilterParams,
@@ -148,6 +149,7 @@ const PaymentsTableHeader = () => (
       <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>Requested By</th>
       <th className='p-2 min-w-[170px] text-sm md:p-3 md:text-base'>Paid</th>
       <th className='p-2 min-w-[110px] text-sm md:p-3 md:text-base'>Email</th>
+      <th className='p-2 min-w-[150px] text-sm md:p-3 md:text-base'>Logistics Status</th>
       <th className='p-2 min-w-[220px] text-sm md:p-3 md:text-base'>Actions</th>
     </tr>
   </thead>
@@ -380,6 +382,9 @@ const PaymentsRow = ({
     </td>
     <PaidCell item={item} />
     <EmailCell item={item} />
+    <td className='p-2 text-sm text-center md:p-3 md:text-base'>
+      <LogisticsStatusBadge status={item.logisticsStatus} summary={item.logisticsSummary} />
+    </td>
     <ActionsCell
       item={item}
       busyId={busyId}
@@ -442,6 +447,9 @@ const PaymentCard = ({ item, ...actionProps }) => (
       {MODE_LABELS[item.paymentMode] || item.paymentMode}
     </CardField>
     <CardField label='Requested by'>{personName(item.userId)}</CardField>
+    <CardField label='Logistics status' wide>
+      <LogisticsStatusBadge status={item.logisticsStatus} summary={item.logisticsSummary} />
+    </CardField>
     {item.paymentStatus === 'PAYMENT_DONE' && (
       <>
         <CardField label='Paid on'>
@@ -822,7 +830,7 @@ const StorePayments = () => {
             ))}
             {!loading && items.length === 0 && (
               <tr>
-                <td colSpan='10' className='p-8 text-center text-gray-500'>
+                <td colSpan='11' className='p-8 text-center text-gray-500'>
                   No store payment requests found.
                 </td>
               </tr>
