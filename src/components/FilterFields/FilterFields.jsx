@@ -1,20 +1,35 @@
 import { useState } from 'react'
 import PropTypes from 'prop-types'
+import { FaAngleDown } from 'react-icons/fa6'
+import { FiX } from 'react-icons/fi'
 
-// Shared, responsive filter controls for the Customer Payouts and Store
-// Payments screens. Phones: one full-width field per row, panel folded behind
-// a "Filters" button. Tablets and up: fields side by side, always open.
+// Shared, responsive filter controls (Customer Payouts, Store Payments).
+// Same look as the product's other filters (Warehouse & Logistics, search
+// bar, status dropdown): white box with the soft product shadow, 0.55rem
+// corners, 36px fields with no border until focused (then pink), small grey
+// labels and a pink-outline "Clear all filters" button. Every filter is
+// always visible; on phones the fields fold behind the "Filters" header.
 
-const FIELD_CLASS =
-  'w-full border border-gray-300 rounded-md px-2 py-2 text-sm bg-white sm:min-w-[160px]'
+const SHADOW =
+  'shadow-[1px_1px_2px_0px_rgba(0,0,0,0.158),-1px_-1px_2px_0px_rgba(0,0,0,0.034)]'
+
+const FIELD = `h-9 w-full bg-white rounded-[0.55rem] px-3 text-sm outline-none border border-transparent focus:border-primary ${SHADOW}`
+
+const LABEL_CLASS = 'mb-1 block text-xs font-semibold text-gray-600'
+
+const CLEAR_BUTTON = [
+  'h-9 rounded-[0.55rem] border border-primary px-4 text-primary text-sm font-medium whitespace-nowrap',
+  'hover:bg-primary hover:text-white transition-colors',
+  'disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed',
+].join(' ')
 
 export const SelectFilter = ({ label, value, onChange, options, allLabel }) => (
-  <label className='flex w-full flex-col gap-1 text-xs font-medium text-gray-600 sm:w-auto'>
-    {label}
+  <label className='block min-w-0'>
+    <span className={LABEL_CLASS}>{label}</span>
     <select
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className={FIELD_CLASS}
+      className={`${FIELD} cursor-pointer ${value ? 'border-primary text-primary font-medium' : ''}`}
     >
       <option value=''>{allLabel}</option>
       {options.map(([optionValue, optionLabel]) => (
@@ -34,29 +49,27 @@ SelectFilter.propTypes = {
   allLabel: PropTypes.string.isRequired,
 }
 
-const DATE_CLASS =
-  'min-w-0 flex-1 border border-gray-300 rounded-md px-2 py-2 text-sm bg-white sm:w-[150px] sm:flex-none'
-
+// Takes two grid columns on tablets and up, so both dates fit side by side.
 export const DateRangeFilter = ({ label, from, to, onFrom, onTo }) => (
-  <div className='flex w-full flex-col gap-1 text-xs font-medium text-gray-600 sm:w-auto'>
-    {label}
-    <div className='flex w-full items-center gap-1'>
+  <div className='min-w-0 sm:col-span-2'>
+    <span className={LABEL_CLASS}>{label}</span>
+    <div className='flex items-center gap-2'>
       <input
         type='date'
         aria-label={`${label} from`}
         value={from}
         max={to || undefined}
         onChange={(event) => onFrom(event.target.value)}
-        className={DATE_CLASS}
+        className={`${FIELD} min-w-0 flex-1 ${from ? 'border-primary' : ''}`}
       />
-      <span className='shrink-0'>to</span>
+      <span className='shrink-0 text-xs text-gray-500'>to</span>
       <input
         type='date'
         aria-label={`${label} to`}
         value={to}
         min={from || undefined}
         onChange={(event) => onTo(event.target.value)}
-        className={DATE_CLASS}
+        className={`${FIELD} min-w-0 flex-1 ${to ? 'border-primary' : ''}`}
       />
     </div>
   </div>
@@ -70,41 +83,72 @@ DateRangeFilter.propTypes = {
   onTo: PropTypes.func.isRequired,
 }
 
-export const FilterPanel = ({ count, onClear, notes, children }) => {
+// Active filter: solid pink like the product's status dropdown and date box.
+const FilterChip = ({ label, onRemove }) => (
+  <span
+    className={`inline-flex max-w-full items-center gap-1.5 rounded-[0.55rem] bg-primary py-1 pl-3 pr-1.5 text-xs font-medium text-white ${SHADOW}`}
+  >
+    <span className='truncate'>{label}</span>
+    <button
+      type='button'
+      onClick={onRemove}
+      aria-label={`Remove ${label}`}
+      className='grid h-5 w-5 shrink-0 place-items-center rounded hover:bg-white hover:text-primary'
+    >
+      <FiX size={12} />
+    </button>
+  </span>
+)
+
+FilterChip.propTypes = {
+  label: PropTypes.string.isRequired,
+  onRemove: PropTypes.func.isRequired,
+}
+
+export const FilterPanel = ({ count, onClear, notes = [], chips = [], children }) => {
   const [open, setOpen] = useState(false)
-  const label = `Filters${count ? ` (${count})` : ''}`
   return (
-    <div className='mx-2 mt-3 md:mx-5'>
+    <section className={`mx-2 mt-4 rounded-lg bg-white p-3 md:mx-5 md:p-4 ${SHADOW}`}>
+      {/* Phones: one pink bar that opens the fields, like the status dropdown. */}
       <button
         type='button'
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className='flex w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium md:hidden'
+        className={`flex w-full items-center justify-between gap-2 rounded-[0.55rem] bg-primary px-4 py-2 text-sm font-medium text-white md:hidden ${SHADOW}`}
       >
-        {open ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-        <span aria-hidden='true'>{open ? '▲' : '▼'}</span>
+        <span>
+          Filters
+          {count > 0 && (
+            <span className='ml-2 rounded-full bg-white/25 px-2 py-0.5 text-xs'>{count}</span>
+          )}
+        </span>
+        <FaAngleDown className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      <div
-        className={`${open ? 'block' : 'hidden'} mt-2 rounded-md border border-gray-200 bg-gray-50 p-3 md:mt-0 md:block`}
-      >
-        <div className='flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end'>
-          {children}
+
+      <div className={`${open ? 'mt-3 block' : 'hidden'} md:mt-0 md:block`}>
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>{children}</div>
+
+        {notes.map((note) => (
+          <p key={note} className='mt-2 text-xs text-amber-700'>
+            {note}
+          </p>
+        ))}
+
+        <div className='mt-3 flex flex-wrap items-center gap-2'>
+          {chips.map((chip) => (
+            <FilterChip key={chip.key} label={chip.label} onRemove={chip.onRemove} />
+          ))}
           <button
             type='button'
             onClick={onClear}
             disabled={count === 0}
-            className='w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm hover:bg-gray-100 disabled:opacity-50 sm:w-auto'
+            className={`${CLEAR_BUTTON} ml-auto`}
           >
-            Clear filters{count ? ` (${count})` : ''}
+            Clear all filters{count > 0 ? ` (${count})` : ''}
           </button>
         </div>
-        {notes.map((note) => (
-          <p key={note} className='mt-2 text-sm text-amber-700'>
-            {note}
-          </p>
-        ))}
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -112,7 +156,12 @@ FilterPanel.propTypes = {
   count: PropTypes.number.isRequired,
   onClear: PropTypes.func.isRequired,
   notes: PropTypes.arrayOf(PropTypes.string),
+  chips: PropTypes.arrayOf(
+    PropTypes.shape({
+      key: PropTypes.string.isRequired,
+      label: PropTypes.string.isRequired,
+      onRemove: PropTypes.func.isRequired,
+    })
+  ),
   children: PropTypes.node.isRequired,
 }
-
-FilterPanel.defaultProps = { notes: [] }

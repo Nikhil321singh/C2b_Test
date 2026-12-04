@@ -16,6 +16,7 @@ import {
   useDebouncedValue,
 } from '../components/ListPagination/listPaging'
 import PayoutFilters from '../components/PayoutFilters/PayoutFilters'
+import DataCard, { CardField } from '../components/DataCard/DataCard'
 import {
   EMPTY_PAYOUT_FILTERS,
   payoutFilterParams,
@@ -73,7 +74,6 @@ const RECEIPT_LABELS = {
 
 // The Actions column stays pinned to the right edge when the table scrolls
 // sideways on smaller laptops.
-const STICKY_ACTIONS = 'sticky right-0 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.3)]'
 
 const TD_CLASS =
   'px-4 py-2 text-sm text-center md:px-6 md:py-3 md:text-base whitespace-nowrap'
@@ -346,7 +346,7 @@ const PayoutRow = ({
     <td className={TD_CLASS}>
       <LogisticsCell item={item} />
     </td>
-    <td className={`${TD_CLASS} ${STICKY_ACTIONS} z-[1] ${rowBackground(index)}`}>
+    <td className={TD_CLASS}>
       <PayoutActions
         item={item}
         busyId={busyId}
@@ -608,7 +608,7 @@ const PayoutActions = ({
       <button
         type='button'
         onClick={() => onView(item)}
-        className='border border-gray-500 text-gray-700 px-2 py-1 text-sm font-medium rounded-md'
+        className='border border-primary bg-white text-primary px-2 py-1 text-sm font-medium rounded-md'
       >
         View
       </button>
@@ -654,7 +654,7 @@ const PayoutActions = ({
         <button
           disabled={disabled}
           onClick={() => onAction(item._id, 'status')}
-          className='border border-primary text-primary px-2 py-1 text-sm font-medium rounded-md disabled:opacity-60'
+          className='border border-primary bg-white text-primary px-2 py-1 text-sm font-medium rounded-md disabled:opacity-60'
         >
           Check Status
         </button>
@@ -663,7 +663,7 @@ const PayoutActions = ({
         <button
           disabled={disabled}
           onClick={() => onAction(item._id, 'resend-link')}
-          className='border border-primary text-primary px-2 py-1 text-sm font-medium rounded-md disabled:opacity-60'
+          className='border border-primary bg-white text-primary px-2 py-1 text-sm font-medium rounded-md disabled:opacity-60'
         >
           {getResendLinkLabel(item)}
         </button>
@@ -684,18 +684,6 @@ PayoutActions.propTypes = {
 
 PayoutActions.defaultProps = { inCard: false }
 
-const CardField = ({ label, children }) => (
-  <div className='min-w-0'>
-    <dt className='text-xs text-gray-500'>{label}</dt>
-    <dd className='break-words text-sm font-medium text-gray-900'>{children || '-'}</dd>
-  </div>
-)
-
-CardField.propTypes = {
-  label: PropTypes.string.isRequired,
-  children: PropTypes.node,
-}
-
 // Phones and tablets: one card per payout instead of the wide table.
 const PayoutCard = ({
   item,
@@ -705,101 +693,100 @@ const PayoutCard = ({
   onView,
   onSendToLogistics,
 }) => (
-  <div className='flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm'>
-    <div className='flex items-start justify-between gap-2'>
-      <div className='min-w-0'>
-        <p className='break-words font-semibold'>
-          {item.leadId?.uniqueCode || item.leadId?._id}
-        </p>
-        <p className='text-xs text-gray-500'>{formatPayoutDate(item.createdAt)}</p>
-      </div>
-      <p className='shrink-0 text-lg font-semibold'>
-        ₹{Number(item.amount).toFixed(2)}
-      </p>
-    </div>
-    <div className='flex flex-wrap gap-1.5'>
-      <span
-        className={`${STATUS_BADGE} ${
-          PROVIDER_BADGES[item.provider] || 'bg-gray-100 text-gray-800'
-        }`}
-      >
-        {providerLabel(item)}
-      </span>
-      <span
-        className={`${STATUS_BADGE} ${
-          STATUS_BADGES[item.status] || 'bg-gray-100 text-gray-800'
-        }`}
-      >
-        {getPayoutDisplayState(item).statusLabel}
-      </span>
-      <span
-        className={`${STATUS_BADGE} ${
-          RECEIPT_BADGES[item.receiptState] || 'bg-gray-100 text-gray-800'
-        }`}
-      >
-        Receipt: {RECEIPT_LABELS[item.receiptState] || item.receiptState || '-'}
-      </span>
-    </div>
-    {(item.providerResponseCode || item.providerStatus) && (
-      <p className='text-xs text-gray-600'>
-        HSBC: {[item.providerResponseCode, item.providerStatus].filter(Boolean).join(' / ')}
-        {item.providerMessage ? ` — ${item.providerMessage}` : ''}
-      </p>
-    )}
-    {item.status === 'FAILED' && item.statusMessage && (
-      <p className='text-xs text-red-700'>{item.statusMessage}</p>
-    )}
-    <dl className='grid grid-cols-2 gap-x-3 gap-y-2'>
-      <CardField label='Store'>{item.storeId?.storeName}</CardField>
-      <CardField label='Sales person'>{userLabel(item.initiatedBy)}</CardField>
-      <CardField label='Approval'>
-        {item.approval?.required
-          ? `${item.approval?.status || 'PENDING'}${
-              item.approval?.decidedBy ? ` by ${userLabel(item.approval.decidedBy)}` : ''
-            }`
-          : 'Not required'}
-      </CardField>
-      <CardField label='Payout to'>
-        {isBankTransfer(item) ? item.beneficiaryAccountMasked : item.beneficiaryVpaMasked}
-      </CardField>
-      <CardField label='Order no.'>
-        <span className='break-words'>{item.merchantOrderNo}</span>
-      </CardField>
-      <CardField label='RRN'>
-        <span className='break-words'>{item.providerTransactionRrn}</span>
-      </CardField>
-      <CardField label='Paid on'>
-        {item.paidAt
-          ? `${formatPayoutDate(item.paidAt)}${
-              item.paymentClaimedBy ? ` by ${userLabel(item.paymentClaimedBy)}` : ''
-            }`
+  <DataCard
+    title={item.leadId?.uniqueCode || item.leadId?._id}
+    subtitle={formatPayoutDate(item.createdAt)}
+    amount={`₹${Number(item.amount).toFixed(2)}`}
+    badges={
+      <>
+        <span
+          className={`${STATUS_BADGE} ${
+            PROVIDER_BADGES[item.provider] || 'bg-gray-100 text-gray-800'
+          }`}
+        >
+          {providerLabel(item)}
+        </span>
+        <span
+          className={`${STATUS_BADGE} ${
+            STATUS_BADGES[item.status] || 'bg-gray-100 text-gray-800'
+          }`}
+        >
+          {getPayoutDisplayState(item).statusLabel}
+        </span>
+        <span
+          className={`${STATUS_BADGE} ${
+            RECEIPT_BADGES[item.receiptState] || 'bg-gray-100 text-gray-800'
+          }`}
+        >
+          Receipt: {RECEIPT_LABELS[item.receiptState] || item.receiptState || '-'}
+        </span>
+      </>
+    }
+    note={
+      <>
+        {(item.providerResponseCode || item.providerStatus) && (
+          <p className='text-xs text-gray-600'>
+            HSBC: {[item.providerResponseCode, item.providerStatus].filter(Boolean).join(' / ')}
+            {item.providerMessage ? ` — ${item.providerMessage}` : ''}
+          </p>
+        )}
+        {item.status === 'FAILED' && item.statusMessage && (
+          <p className='text-xs text-red-700'>{item.statusMessage}</p>
+        )}
+      </>
+    }
+    actions={
+      <PayoutActions
+        item={item}
+        busyId={busyId}
+        onAction={onAction}
+        onReject={onReject}
+        onView={onView}
+        onSendToLogistics={onSendToLogistics}
+        inCard
+      />
+    }
+  >
+    <CardField label='Store'>{item.storeId?.storeName}</CardField>
+    <CardField label='Sales person'>{userLabel(item.initiatedBy)}</CardField>
+    <CardField label='Approval'>
+      {item.approval?.required
+        ? `${item.approval?.status || 'PENDING'}${
+            item.approval?.decidedBy ? ` by ${userLabel(item.approval.decidedBy)}` : ''
+          }`
+        : 'Not required'}
+    </CardField>
+    <CardField label='Payout to'>
+      {isBankTransfer(item) ? item.beneficiaryAccountMasked : item.beneficiaryVpaMasked}
+    </CardField>
+    <CardField label='Order no.' wide>
+      <span className='break-words'>{item.merchantOrderNo}</span>
+    </CardField>
+    <CardField label='RRN'>
+      <span className='break-words'>{item.providerTransactionRrn}</span>
+    </CardField>
+    <CardField label='Paid on'>
+      {item.paidAt
+        ? `${formatPayoutDate(item.paidAt)}${
+            item.paymentClaimedBy ? ` by ${userLabel(item.paymentClaimedBy)}` : ''
+          }`
+        : ''}
+    </CardField>
+    <CardField label='Logistics'>
+      {item.logistics?.lotId
+        ? `${item.logistics.lotCode || 'In logistics'}${
+            item.logistics.automatic ? ' (automatic)' : ''
+          }`
+        : item.status === 'SUCCESS'
+          ? 'Not sent'
           : ''}
+    </CardField>
+    {item.lastStatusCheckedAt && (
+      <CardField label='Last checked'>
+        {formatStatusCheckedAt(item.lastStatusCheckedAt)}
       </CardField>
-      <CardField label='Logistics'>
-        {item.logistics?.lotId
-          ? `${item.logistics.lotCode || 'In logistics'}${
-              item.logistics.automatic ? ' (automatic)' : ''
-            }`
-          : item.status === 'SUCCESS'
-            ? 'Not sent'
-            : ''}
-      </CardField>
-      {item.lastStatusCheckedAt && (
-        <CardField label='Last checked'>
-          {formatStatusCheckedAt(item.lastStatusCheckedAt)}
-        </CardField>
-      )}
-    </dl>
-    <PayoutActions
-      item={item}
-      busyId={busyId}
-      onAction={onAction}
-      onReject={onReject}
-      onView={onView}
-      onSendToLogistics={onSendToLogistics}
-      inCard
-    />
-  </div>
+    )}
+  </DataCard>
 )
 
 PayoutCard.propTypes = {
@@ -1147,7 +1134,7 @@ const PayoutManagement = () => {
       <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
 
-      <div className='pt-1 pb-2 px-4 md:pt-2 md:px-8'>
+      <div className='pt-1 pb-2 px-2 md:pt-2 md:px-5'>
         <h1 className='text-2xl font-semibold sm:text-3xl'>Customer Payouts</h1>
         <p className='text-gray-600'>
           Approve, initiate and reconcile HSBC payouts (UPI, IMPS &amp; NEFT).
@@ -1155,7 +1142,7 @@ const PayoutManagement = () => {
       </div>
 
       {/* TOP FILTER BAR */}
-      <div className='flex flex-wrap gap-2 items-center justify-center mt-2 px-2'>
+      <div className='flex flex-wrap gap-2 items-center justify-start mt-2 px-2 md:px-5'>
         <div className={styles.search_bar_wrap} style={SEARCH_BOX_STYLE}>
           <input
             value={search}
@@ -1221,7 +1208,7 @@ const PayoutManagement = () => {
               {TABLE_HEADERS.map((header) => (
                 <th
                   key={header}
-                  className={header === 'Actions' ? `${TH_CLASS} ${STICKY_ACTIONS} z-10 bg-primary` : TH_CLASS}
+                  className={TH_CLASS}
                 >
                   {header}
                 </th>

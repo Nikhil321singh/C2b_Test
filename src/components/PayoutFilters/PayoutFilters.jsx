@@ -8,8 +8,8 @@ import {
   APPROVAL_OPTIONS,
   LINK_OPTIONS,
   STATUS_OPTIONS,
-  activeFilterCount,
   invalidDateRanges,
+  payoutFilterChips,
 } from './filterHelpers'
 
 const toPairs = (rows = []) => rows.map((row) => [row.value, row.label])
@@ -37,8 +37,11 @@ const PayoutFilters = ({ filters, options, onChange, onClear }) => {
       ]
     : []
 
+  // A date range is one filter, so the badge counts chips, not fields.
+  const chips = payoutFilterChips(filters, options, onChange)
+
   return (
-    <FilterPanel count={activeFilterCount(filters)} onClear={onClear} notes={notes}>
+    <FilterPanel count={chips.length} onClear={onClear} notes={notes} chips={chips}>
       <SelectFilter
         label='Status'
         value={filters.status}

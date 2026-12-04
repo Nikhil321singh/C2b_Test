@@ -17,6 +17,7 @@ import {
   useDebouncedValue,
 } from '../components/ListPagination/listPaging'
 import StorePaymentFilters from '../components/StorePaymentFilters/StorePaymentFilters'
+import DataCard, { CardField } from '../components/DataCard/DataCard'
 import {
   EMPTY_STORE_PAYMENT_FILTERS,
   storePaymentFilterParams,
@@ -85,7 +86,7 @@ const FilterBar = ({
   onToggleStatusDrop,
   onRefresh,
 }) => (
-  <div className='flex flex-wrap gap-2 items-center justify-center mt-5 px-2'>
+  <div className='flex flex-wrap gap-2 items-center justify-start mt-2 px-2 md:px-5'>
     <div className={styles.search_bar_wrap} style={SEARCH_BOX_STYLE}>
       <input
         value={search}
@@ -147,7 +148,7 @@ const PaymentsTableHeader = () => (
       <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>Requested By</th>
       <th className='p-2 min-w-[170px] text-sm md:p-3 md:text-base'>Paid</th>
       <th className='p-2 min-w-[110px] text-sm md:p-3 md:text-base'>Email</th>
-      <th className='sticky right-0 z-10 bg-primary p-2 min-w-[220px] text-sm md:p-3 md:text-base shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.3)]'>Actions</th>
+      <th className='p-2 min-w-[220px] text-sm md:p-3 md:text-base'>Actions</th>
     </tr>
   </thead>
 )
@@ -247,7 +248,7 @@ const ActionButtons = ({
     <button
       key='view'
       onClick={() => onView(item)}
-      className='border border-primary text-primary px-2 py-1 text-xs font-medium rounded-md'
+      className='border border-primary bg-white text-primary px-2 py-1 text-xs font-medium rounded-md'
     >
       View
     </button>,
@@ -259,7 +260,7 @@ const ActionButtons = ({
         key='flag'
         disabled={busyId === item._id}
         onClick={() => onFlag(item)}
-        className='border border-amber-600 text-amber-700 px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
+        className='border border-amber-600 bg-white text-amber-700 px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
       >
         Flag
       </button>
@@ -272,7 +273,7 @@ const ActionButtons = ({
         key='unflag'
         disabled={busyId === item._id}
         onClick={() => onUnflag(item)}
-        className='border border-primary text-primary px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
+        className='border border-primary bg-white text-primary px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
       >
         Unflag
       </button>
@@ -319,18 +320,14 @@ ActionButtons.propTypes = {
 
 ActionButtons.defaultProps = { inCard: false }
 
-// Pinned to the right edge so the buttons stay visible when the table
-// scrolls sideways on smaller laptops.
-const ActionsCell = ({ rowClass, ...props }) => (
-  <td
-    className={`sticky right-0 z-[1] p-2 text-sm text-center md:p-3 md:text-base shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.3)] ${rowClass}`}
-  >
+// Scrolls with the rest of the row, like every other column.
+const ActionsCell = (props) => (
+  <td className='p-2 text-sm text-center md:p-3 md:text-base'>
     <ActionButtons {...props} />
   </td>
 )
 
 ActionsCell.propTypes = {
-  rowClass: PropTypes.string.isRequired,
   item: PropTypes.object.isRequired,
   busyId: PropTypes.string.isRequired,
   canAccountAction: PropTypes.bool.isRequired,
@@ -384,7 +381,6 @@ const PaymentsRow = ({
     <PaidCell item={item} />
     <EmailCell item={item} />
     <ActionsCell
-      rowClass={rowBackground(index)}
       item={item}
       busyId={busyId}
       canAccountAction={canAccountAction}
@@ -409,86 +405,67 @@ PaymentsRow.propTypes = {
   onMarkPaid: PropTypes.func.isRequired,
 }
 
-const CardField = ({ label, children }) => (
-  <div className='min-w-0'>
-    <dt className='text-xs text-gray-500'>{label}</dt>
-    <dd className='break-words text-sm font-medium text-gray-900'>{children || '-'}</dd>
-  </div>
-)
-
-CardField.propTypes = {
-  label: PropTypes.string.isRequired,
-  children: PropTypes.node,
-}
-
 // Phones and tablets: one card per request instead of the wide table.
 const PaymentCard = ({ item, ...actionProps }) => (
-  <div className='flex flex-col gap-3 rounded-lg border border-gray-300 bg-white p-3 shadow-sm'>
-    <div className='flex items-start justify-between gap-2'>
-      <div className='min-w-0'>
-        <p className='break-words font-semibold'>{item.uniqueCode}</p>
-        {item.requestedAt && (
-          <p className='text-xs text-gray-500'>
-            {new Date(item.requestedAt).toLocaleString('en-IN')}
-          </p>
+  <DataCard
+    title={item.uniqueCode}
+    subtitle={item.requestedAt ? new Date(item.requestedAt).toLocaleString('en-IN') : null}
+    amount={`₹${Number(item.totalAmount || 0).toFixed(2)}`}
+    badges={
+      <>
+        <span
+          className={`${BADGE} ${
+            PAYMENT_STATUS_BADGES[item.paymentStatus] || BADGE_GRAY
+          }`}
+        >
+          {STATUS_LABELS[item.paymentStatus] || item.paymentStatus}
+        </span>
+        <span
+          className={`${BADGE} ${
+            EMAIL_BADGES[item.notification?.state] || BADGE_GRAY
+          }`}
+        >
+          Email: {item.notification?.state || 'NOT SENT'}
+        </span>
+      </>
+    }
+    note={
+      item.flag?.reason ? (
+        <p className='text-xs text-red-600'>{item.flag.reason}</p>
+      ) : null
+    }
+    actions={<ActionButtons item={item} {...actionProps} inCard />}
+  >
+    <CardField label='Store'>{item.storeId?.storeName}</CardField>
+    <CardField label='Devices'>{String(item.totalDevice ?? '')}</CardField>
+    <CardField label='Mode'>
+      {MODE_LABELS[item.paymentMode] || item.paymentMode}
+    </CardField>
+    <CardField label='Requested by'>{personName(item.userId)}</CardField>
+    {item.paymentStatus === 'PAYMENT_DONE' && (
+      <>
+        <CardField label='Paid on'>
+          {item.paidAt ? new Date(item.paidAt).toLocaleString('en-IN') : ''}
+        </CardField>
+        <CardField label='Paid by'>{personName(item.paidBy)}</CardField>
+        <CardField label='Reference' wide>
+          <span className='break-words'>{item.paymentReference}</span>
+        </CardField>
+        {isUrl(item.paymentReceipt) && (
+          <CardField label='Receipt'>
+            <a
+              href={item.paymentReceipt}
+              target='_blank'
+              rel='noreferrer'
+              className='text-primary underline'
+            >
+              View receipt
+            </a>
+          </CardField>
         )}
-      </div>
-      <p className='shrink-0 text-lg font-semibold'>
-        ₹{Number(item.totalAmount || 0).toFixed(2)}
-      </p>
-    </div>
-    <div className='flex flex-wrap gap-1.5'>
-      <span
-        className={`${BADGE} ${
-          PAYMENT_STATUS_BADGES[item.paymentStatus] || BADGE_GRAY
-        }`}
-      >
-        {STATUS_LABELS[item.paymentStatus] || item.paymentStatus}
-      </span>
-      <span
-        className={`${BADGE} ${
-          EMAIL_BADGES[item.notification?.state] || BADGE_GRAY
-        }`}
-      >
-        Email: {item.notification?.state || 'NOT SENT'}
-      </span>
-    </div>
-    {item.flag?.reason && (
-      <p className='text-xs text-red-600'>{item.flag.reason}</p>
+      </>
     )}
-    <dl className='grid grid-cols-2 gap-x-3 gap-y-2'>
-      <CardField label='Store'>{item.storeId?.storeName}</CardField>
-      <CardField label='Devices'>{String(item.totalDevice ?? '')}</CardField>
-      <CardField label='Mode'>
-        {MODE_LABELS[item.paymentMode] || item.paymentMode}
-      </CardField>
-      <CardField label='Requested by'>{personName(item.userId)}</CardField>
-      {item.paymentStatus === 'PAYMENT_DONE' && (
-        <>
-          <CardField label='Paid on'>
-            {item.paidAt ? new Date(item.paidAt).toLocaleString('en-IN') : ''}
-          </CardField>
-          <CardField label='Paid by'>{personName(item.paidBy)}</CardField>
-          <CardField label='Reference'>
-            <span className='break-words'>{item.paymentReference}</span>
-          </CardField>
-          {isUrl(item.paymentReceipt) && (
-            <CardField label='Receipt'>
-              <a
-                href={item.paymentReceipt}
-                target='_blank'
-                rel='noreferrer'
-                className='text-primary underline'
-              >
-                View receipt
-              </a>
-            </CardField>
-          )}
-        </>
-      )}
-    </dl>
-    <ActionButtons item={item} {...actionProps} inCard />
-  </div>
+  </DataCard>
 )
 
 PaymentCard.propTypes = {
@@ -764,7 +741,7 @@ const StorePayments = () => {
       <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
 
-      <div className='pt-1 pb-2 px-4 md:pt-2 md:px-8'>
+      <div className='pt-1 pb-2 px-2 md:pt-2 md:px-5'>
         <h1 className='text-2xl font-semibold sm:text-3xl'>Store Payments</h1>
         <p className='text-gray-600'>
           Accounts queue and payment confirmation.
@@ -825,8 +802,8 @@ const StorePayments = () => {
       </div>
 
       {/* Laptops and desktops: table */}
-      <div className='m-2 hidden overflow-x-auto md:m-5 lg:block'>
-        <table className='w-full border border-primary'>
+      <div className='m-2 hidden overflow-x-auto rounded-md border border-gray-300 md:m-5 lg:block'>
+        <table className='w-full'>
           <PaymentsTableHeader />
           <tbody>
             {items.map((item, index) => (
