@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import CompanyTabs from '../components/CompanyTabs/CompanyTabs'
+import { FOCUS_TAB, optionsForTab } from '../components/CompanyTabs/companyTabHelpers'
 import PropTypes from 'prop-types'
 import axios from 'axios'
 import toast from 'react-hot-toast'
@@ -940,6 +942,20 @@ const PayoutManagement = () => {
   const debouncedSearch = useDebouncedValue(search.trim())
   const [filters, setFilters] = useState(EMPTY_PAYOUT_FILTERS)
   const [filterOptions, setFilterOptions] = useState({})
+  // The list waits for the options, so the first load already uses the tab.
+  const [optionsReady, setOptionsReady] = useState(false)
+  // Company tab (focus company / other companies) for multi-company users.
+  const [companyTab, setCompanyTab] = useState(FOCUS_TAB)
+  const focusCompany = filterOptions.focusCompany
+  const showCompanyTabs = Boolean(filterOptions.canFilterCompany && focusCompany?.id)
+  const tabOptions = useMemo(
+    () => (showCompanyTabs ? optionsForTab(filterOptions, companyTab, focusCompany.id) : filterOptions),
+    [filterOptions, showCompanyTabs, companyTab, focusCompany]
+  )
+  const changeCompanyTab = (tab) => {
+    setCompanyTab(tab)
+    setFilters((current) => ({ ...current, companyId: '', storeId: '' }))
+  }
   // Only the newest list request may update the table.
   const latestRequest = useRef(0)
   const [rejectingItem, setRejectingItem] = useState(null)
@@ -961,8 +977,9 @@ const PayoutManagement = () => {
       limit: pageSize,
       ...(debouncedSearch ? { search: debouncedSearch } : {}),
       ...filterParams,
+      ...(showCompanyTabs ? { tab: companyTab } : {}),
     }),
-    [debouncedSearch, filterParams]
+    [debouncedSearch, filterParams, showCompanyTabs, companyTab]
   )
 
   // Dropdown choices (companies, stores, users) the user may filter by.
@@ -980,6 +997,11 @@ const PayoutManagement = () => {
       })
       .catch(() => {
         // The status, approval, link and date filters still work without it.
+      })
+      .finally(() => {
+        if (active) {
+          setOptionsReady(true)
+        }
       })
     return () => {
       active = false
@@ -1024,11 +1046,13 @@ const PayoutManagement = () => {
   // A new search or filter starts again from the first page.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, filterParams])
+  }, [debouncedSearch, filterParams, companyTab])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (optionsReady) {
+      load()
+    }
+  }, [load, optionsReady])
 
   const action = async (id, path, body = {}) => {
     if (busyId) {
@@ -1161,6 +1185,10 @@ const PayoutManagement = () => {
         </p>
       </div>
 
+      {showCompanyTabs && (
+        <CompanyTabs focusName={focusCompany.name} value={companyTab} onChange={changeCompanyTab} />
+      )}
+
       {/* TOP FILTER BAR */}
       <div className='flex flex-wrap gap-2 items-center justify-start mt-2 px-2 md:px-5'>
         <div className={styles.search_bar_wrap} style={SEARCH_BOX_STYLE}>
@@ -1192,7 +1220,7 @@ const PayoutManagement = () => {
 
       <PayoutFilters
         filters={filters}
-        options={filterOptions}
+        options={tabOptions}
         onChange={setFilters}
         onClear={() => setFilters(EMPTY_PAYOUT_FILTERS)}
       />

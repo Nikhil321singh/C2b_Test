@@ -23,6 +23,8 @@ import {
   EMPTY_STORE_PAYMENT_FILTERS,
   storePaymentFilterParams,
 } from '../components/StorePaymentFilters/storePaymentFilterHelpers'
+import CompanyTabs from '../components/CompanyTabs/CompanyTabs'
+import { FOCUS_TAB, optionsForTab } from '../components/CompanyTabs/companyTabHelpers'
 
 const STATUS_LABELS = {
   PAYMENT_REQUESTED: 'Payment Requested',
@@ -561,7 +563,21 @@ const StorePayments = () => {
   const debouncedSearch = useDebouncedValue(search.trim())
   const [filters, setFilters] = useState(EMPTY_STORE_PAYMENT_FILTERS)
   const [filterOptions, setFilterOptions] = useState({})
+  // The list waits for the options, so the first load already uses the tab.
+  const [optionsReady, setOptionsReady] = useState(false)
   const filterParams = useMemo(() => storePaymentFilterParams(filters), [filters])
+  // Company tab (focus company / other companies) for multi-company users.
+  const [companyTab, setCompanyTab] = useState(FOCUS_TAB)
+  const focusCompany = filterOptions.focusCompany
+  const showCompanyTabs = Boolean(filterOptions.canFilterCompany && focusCompany?.id)
+  const tabOptions = useMemo(
+    () => (showCompanyTabs ? optionsForTab(filterOptions, companyTab, focusCompany.id) : filterOptions),
+    [filterOptions, showCompanyTabs, companyTab, focusCompany]
+  )
+  const changeCompanyTab = (tab) => {
+    setCompanyTab(tab)
+    setFilters((current) => ({ ...current, companyId: '', storeId: '', region: '' }))
+  }
   // Only the newest list request may update the table.
   const latestRequest = useRef(0)
   const token = sessionStorage.getItem('authToken')
@@ -585,6 +601,7 @@ const StorePayments = () => {
             ...(status ? { status } : {}),
             ...(debouncedSearch ? { search: debouncedSearch } : {}),
             ...filterParams,
+            ...(showCompanyTabs ? { tab: companyTab } : {}),
           },
         }
       )
@@ -614,12 +631,12 @@ const StorePayments = () => {
         setLoading(false)
       }
     }
-  }, [status, token, page, limit, debouncedSearch, filterParams])
+  }, [status, token, page, limit, debouncedSearch, filterParams, showCompanyTabs, companyTab])
 
   // A new search or filter starts again from the first page.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, filterParams])
+  }, [debouncedSearch, filterParams, companyTab])
 
   // Dropdown choices: stores (with region and company) and, for Super Admin
   // and Accounts User, companies. Only those the user may see are returned.
@@ -644,11 +661,17 @@ const StorePayments = () => {
               _id: String(company._id),
             })),
             canFilterCompany: Boolean(data.canFilterCompany),
+            focusCompany: data.focusCompany,
           })
         }
       })
       .catch(() => {
         // Payment mode and date filters still work without the lists.
+      })
+      .finally(() => {
+        if (active) {
+          setOptionsReady(true)
+        }
       })
     return () => {
       active = false
@@ -656,8 +679,10 @@ const StorePayments = () => {
   }, [token])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (optionsReady) {
+      load()
+    }
+  }, [load, optionsReady])
 
   const perform = async (item, action, body = {}) => {
     if (busyId) {
@@ -759,6 +784,10 @@ const StorePayments = () => {
         </p>
       </div>
 
+      {showCompanyTabs && (
+        <CompanyTabs focusName={focusCompany.name} value={companyTab} onChange={changeCompanyTab} />
+      )}
+
       <FilterBar
         search={search}
         onSearchChange={setSearch}
@@ -775,7 +804,7 @@ const StorePayments = () => {
 
       <StorePaymentFilters
         filters={filters}
-        options={filterOptions}
+        options={tabOptions}
         onChange={setFilters}
         onClear={() => setFilters(EMPTY_STORE_PAYMENT_FILTERS)}
       />
