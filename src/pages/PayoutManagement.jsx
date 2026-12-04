@@ -92,6 +92,11 @@ const providerLabel = (item) => PROVIDER_LABELS[item.provider] || item.provider 
 
 const userLabel = (user) => user?.name || user?.email || ''
 
+// Who sent the device to logistics: a person, or the system right after the
+// payment succeeded.
+const logisticsBy = (logistics) =>
+  logistics?.automatic ? 'Automatic (after payment)' : userLabel(logistics?.assignedBy)
+
 // Ordered lifecycle of a payout, built from the timestamps the API returns.
 // Steps without a timestamp are omitted.
 const buildTimeline = (item) =>
@@ -130,7 +135,7 @@ const buildTimeline = (item) =>
     {
       label: `Sent to logistics (${item.logistics?.lotCode || 'lot'})`,
       at: item.logistics?.assignedAt,
-      by: userLabel(item.logistics?.assignedBy),
+      by: logisticsBy(item.logistics),
       note: item.logistics?.remarks,
     },
   ]
@@ -185,7 +190,7 @@ const toExportRow = (item) => ({
   Failed: formatPayoutDate(item.failedAt),
   'Logistics Lot': item.logistics?.lotCode || '',
   'Sent To Logistics': formatPayoutDate(item.logistics?.assignedAt),
-  'Sent To Logistics By': userLabel(item.logistics?.assignedBy),
+  'Sent To Logistics By': logisticsBy(item.logistics),
 })
 
 const LogisticsCell = ({ item }) => {
@@ -201,10 +206,15 @@ const LogisticsCell = ({ item }) => {
         <p className='text-xs text-gray-500'>
           {formatPayoutDate(item.logistics.assignedAt)}
         </p>
+        {item.logistics.automatic && (
+          <p className='text-xs text-gray-500'>Sent automatically</p>
+        )}
       </>
     )
   }
   if (item.status === 'SUCCESS') {
+    // Normally sent automatically on payment success; this shows only if that
+    // hand-off is still pending (it is retried in the background).
     return (
       <span className={`${STATUS_BADGE} bg-amber-100 text-amber-800`}>
         Not sent
