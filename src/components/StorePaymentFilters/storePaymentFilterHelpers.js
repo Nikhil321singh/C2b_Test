@@ -3,6 +3,7 @@ export const EMPTY_STORE_PAYMENT_FILTERS = {
   storeId: '',
   region: '',
   paymentMode: '',
+  logisticsStatus: '',
   fromDate: '',
   toDate: '',
   paidFrom: '',
@@ -44,7 +45,7 @@ export const dateRangeNotes = (filters) =>
 
 export const storePaymentFilterParams = (filters) => {
   const params = {}
-  ;['companyId', 'storeId', 'region', 'paymentMode'].forEach((key) => {
+  ;['companyId', 'storeId', 'region', 'paymentMode', 'logisticsStatus'].forEach((key) => {
     if (filters[key]) {
       params[key] = filters[key]
     }

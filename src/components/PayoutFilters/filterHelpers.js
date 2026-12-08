@@ -6,6 +6,7 @@ export const EMPTY_PAYOUT_FILTERS = {
   linkState: '',
   paidBy: '',
   decidedBy: '',
+  logisticsStatus: '',
   createdFrom: '',
   createdTo: '',
   paidFrom: '',
@@ -106,6 +107,7 @@ export const payoutFilterChips = (filters, options, onChange) => {
   if (filters.linkState) add('linkState', `Customer link: ${labelFrom(LINK_OPTIONS, filters.linkState)}`)
   if (filters.paidBy) add('paidBy', `Paid by: ${rowLabel(options.paidBy, filters.paidBy)}`)
   if (filters.decidedBy) add('decidedBy', `Approved / rejected by: ${rowLabel(options.decidedBy, filters.decidedBy)}`)
+  if (filters.logisticsStatus) add('logisticsStatus', `Logistics: ${filters.logisticsStatus}`)
   ;[
     ['createdFrom', 'createdTo', 'Created'],
     ['paidFrom', 'paidTo', 'Paid on'],

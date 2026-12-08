@@ -12,6 +12,7 @@ import {
   regionOptions,
   visibleStores,
 } from './storePaymentFilterHelpers'
+import { LOGISTICS_FILTER_OPTIONS } from '../LogisticsStatus/logisticsStatusHelpers'
 
 const StorePaymentFilters = ({ filters, options, onChange, onClear }) => {
   const stores = options.stores || []
@@ -60,6 +61,13 @@ const StorePaymentFilters = ({ filters, options, onChange, onClear }) => {
         options={PAYMENT_MODE_OPTIONS}
         allLabel='All modes'
       />
+      <SelectFilter
+        label='Logistics status'
+        value={filters.logisticsStatus}
+        onChange={set('logisticsStatus')}
+        options={LOGISTICS_FILTER_OPTIONS}
+        allLabel='All'
+      />
       <DateRangeFilter
         label='Request date'
         from={filters.fromDate}
@@ -84,6 +92,7 @@ StorePaymentFilters.propTypes = {
     storeId: PropTypes.string,
     region: PropTypes.string,
     paymentMode: PropTypes.string,
+    logisticsStatus: PropTypes.string,
     fromDate: PropTypes.string,
     toDate: PropTypes.string,
     paidFrom: PropTypes.string,

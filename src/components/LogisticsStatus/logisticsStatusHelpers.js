@@ -19,6 +19,21 @@ export const LOGISTICS_STATUS_COLORS = {
   [MIXED]: 'bg-gray-100 text-gray-800 border border-gray-300',
 }
 
+// Logistics Status filter choices on Customer Payouts and Store Payments, in
+// shipment order. "Not Sent" means not on the Logistics screen yet (payment not
+// done); the rest are the stages shown on that screen.
+export const LOGISTICS_FILTER_OPTIONS = [
+  NOT_SENT,
+  'Not Booked',
+  'Booked',
+  'Pickup Registered',
+  'Out For Pickup',
+  'Pickup Complete',
+  'In Transit',
+  'Delivered',
+  'Cancelled',
+].map((status) => [status, status])
+
 export const logisticsStatusColor = (status) =>
   LOGISTICS_STATUS_COLORS[status] || 'bg-gray-100 text-gray-700 border border-gray-300'
 

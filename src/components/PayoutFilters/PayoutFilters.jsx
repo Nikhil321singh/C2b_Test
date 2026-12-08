@@ -11,6 +11,7 @@ import {
   invalidDateRanges,
   payoutFilterChips,
 } from './filterHelpers'
+import { LOGISTICS_FILTER_OPTIONS } from '../LogisticsStatus/logisticsStatusHelpers'
 
 const toPairs = (rows = []) => rows.map((row) => [row.value, row.label])
 
@@ -93,6 +94,13 @@ const PayoutFilters = ({ filters, options, onChange, onClear }) => {
         options={toPairs(options.decidedBy)}
         allLabel='Anyone'
       />
+      <SelectFilter
+        label='Logistics status'
+        value={filters.logisticsStatus}
+        onChange={set('logisticsStatus')}
+        options={LOGISTICS_FILTER_OPTIONS}
+        allLabel='All'
+      />
       <DateRangeFilter
         label='Created date'
         from={filters.createdFrom}
@@ -126,6 +134,7 @@ PayoutFilters.propTypes = {
     linkState: PropTypes.string,
     paidBy: PropTypes.string,
     decidedBy: PropTypes.string,
+    logisticsStatus: PropTypes.string,
     createdFrom: PropTypes.string,
     createdTo: PropTypes.string,
     paidFrom: PropTypes.string,
