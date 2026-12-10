@@ -81,8 +81,8 @@ const getSelectedStoresDisplay = (formData, stores) => {
 
 const BasicFields = ({ formData, handleChange, showUserPassword, setShowUserPassword, setPasswordFocus, isValid, errMsg }) => (
   <>
-    <label className='flex flex-col w-[70%] gap-2'>
-      <span className='font-medium text-xl'>First name*</span>
+    <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+      <span className='font-medium text-base sm:text-xl'>First name*</span>
       <input
         name='firstName'
         id='firstName'
@@ -94,8 +94,8 @@ const BasicFields = ({ formData, handleChange, showUserPassword, setShowUserPass
         required
       />
     </label>
-    <label className='flex flex-col w-[70%] gap-2'>
-      <span className='font-medium text-xl'>Last name</span>
+    <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+      <span className='font-medium text-base sm:text-xl'>Last name</span>
       <input
         name='lastName'
         id='lastName'
@@ -106,8 +106,8 @@ const BasicFields = ({ formData, handleChange, showUserPassword, setShowUserPass
         type='text'
       />
     </label>
-    <label className='flex flex-col w-[70%] gap-2'>
-      <span className='font-medium text-xl'>Email*</span>
+    <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+      <span className='font-medium text-base sm:text-xl'>Email*</span>
       <input
         name='email'
         id='email'
@@ -122,10 +122,10 @@ const BasicFields = ({ formData, handleChange, showUserPassword, setShowUserPass
       />
     </label>
     <div>
-      <label className='font-medium text-xl' htmlFor='password'>
+      <label className='font-medium text-base sm:text-xl' htmlFor='password'>
         Password*
       </label>
-      <div className='flex flex-col relative input w-[70%] gap-2'>
+      <div className='flex flex-col relative input w-full sm:w-[70%] gap-2'>
         <input
           name='password'
           id='password'
@@ -158,8 +158,8 @@ const BasicFields = ({ formData, handleChange, showUserPassword, setShowUserPass
         </p>
       )}
     </div>
-    <label className='flex flex-col w-[70%] gap-2 '>
-      <span className='font-medium text-xl'>Mobile Number*</span>
+    <label className='flex flex-col w-full sm:w-[70%] gap-2 '>
+      <span className='font-medium text-base sm:text-xl'>Mobile Number*</span>
       <input
         name='phoneNumber'
         id='phoneNumber'
@@ -187,8 +187,8 @@ export const CompanyChecklist = ({ formData, companies, setFormData }) => {
         : [...picked, id],
     })
   return (
-    <div className='flex flex-col w-[70%] gap-2'>
-      <span className='font-medium text-xl'>Companies*</span>
+    <div className='flex flex-col w-full sm:w-[70%] gap-2'>
+      <span className='font-medium text-base sm:text-xl'>Companies*</span>
       <span className='text-sm text-gray-600'>
         The Sub Admin sees and manages only the companies ticked here.
       </span>
@@ -233,8 +233,8 @@ const CompanyAndRoleFields = ({
 }) => (
   <>
     {(isSuperAdmin || isSubAdmin) && formData.role !== USER_ROLES.SUB_ADMIN && (
-      <label className='flex flex-col w-[70%] gap-2'>
-        <span className='font-medium text-xl'>Company*</span>
+      <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+        <span className='font-medium text-base sm:text-xl'>Company*</span>
         <select
           id='companyId'
           name='companyId'
@@ -252,8 +252,8 @@ const CompanyAndRoleFields = ({
         </select>
       </label>
     )}
-    <label className='flex flex-col w-[70%] gap-2'>
-      <span className='font-medium text-xl'>Role*</span>
+    <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+      <span className='font-medium text-base sm:text-xl'>Role*</span>
       <select
         id='role'
         name='role'
@@ -277,8 +277,8 @@ const CompanyAndRoleFields = ({
 )
 
 const MultiStoreDropdown = ({ formData, stores, showStoreDropdown, setShowStoreDropdown, handleStoreToggle, dropdownRef }) => (
-  <div className='flex flex-col w-[70%] gap-2' ref={dropdownRef}>
-    <span className='font-medium text-xl'>Store Name*</span>
+  <div className='flex flex-col w-full sm:w-[70%] gap-2' ref={dropdownRef}>
+    <span className='font-medium text-base sm:text-xl'>Store Name*</span>
     <div className='relative'>
       <div
         onClick={() => setShowStoreDropdown(!showStoreDropdown)}
@@ -335,8 +335,8 @@ const MultiStoreDropdown = ({ formData, stores, showStoreDropdown, setShowStoreD
 )
 
 const SingleStoreSelect = ({ formData, stores, handleChange }) => (
-  <label className='flex flex-col w-[70%] gap-2'>
-    <span className='font-medium text-xl'>Store Name*</span>
+  <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+    <span className='font-medium text-base sm:text-xl'>Store Name*</span>
     <select
       name='storeId'
       id='storeId'
@@ -462,7 +462,7 @@ const UserForm = ({
 
   return (
     <form
-      className='ml-10 flex flex-col gap-4'
+      className='ml-4 sm:ml-6 md:ml-10 flex flex-col gap-4'
       onSubmit={submitHandler}
       autoComplete='off'
     >
@@ -497,8 +497,8 @@ const UserForm = ({
         handleStoreToggle={handleStoreToggle}
         dropdownRef={dropdownRef}
       />
-      <label className='flex flex-col w-[70%] gap-2'>
-        <span className='font-medium text-xl'>City</span>
+      <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+        <span className='font-medium text-base sm:text-xl'>City</span>
         <input
           name='city'
           id='city'
@@ -509,8 +509,8 @@ const UserForm = ({
           type='text'
         />
       </label>
-      <label className='flex flex-col w-[70%] gap-2'>
-        <span className='font-medium text-xl'>Address</span>
+      <label className='flex flex-col w-full sm:w-[70%] gap-2'>
+        <span className='font-medium text-base sm:text-xl'>Address</span>
         <input
           name='address'
           id='address'

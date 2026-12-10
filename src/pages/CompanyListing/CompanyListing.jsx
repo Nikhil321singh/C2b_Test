@@ -133,8 +133,8 @@ const createCompany = async ({ token, canConfigurePayout, formData }) => {
 };
 
 const FormInput = ({ label, value, onChange, required = false }) => (
-   <div className="flex flex-col w-[70%] gap-2">
-    <span className="font-medium text-xl">
+   <div className="flex flex-col w-full sm:w-[70%] gap-2">
+    <span className="font-medium text-base sm:text-xl">
       {label}
       {required && "*"}
     </span>
@@ -199,7 +199,7 @@ const SuccessNotification = ({ show, companyCode }) => {
     return null;
   }
   return (
-    <div className="ml-10 mr-10 mb-6 p-4 bg-green-100 border-2 border-green-500 rounded-lg">
+    <div className="mx-4 md:mx-10 mb-6 p-4 bg-green-100 border-2 border-green-500 rounded-lg">
       <p className="text-green-800 font-semibold">
         ✓ Company Created Successfully!
       </p>
@@ -349,14 +349,14 @@ const CompanyListing = () => {
           boxShadow:
             "rgba(0, 0, 0, 0.3) 0px 0px 10px, rgba(0, 0, 0, 0.1) 0px 5px 12px",
         }}
-        className="items-center bg-white max-w-[900px] flex py-8 mx-auto mt-4 justify-center flex-col"
+        className="w-full items-center bg-white max-w-[900px] flex py-8 mx-auto mt-4 justify-center flex-col"
       >
-        <div className="flex flex-col  w-[900px]">
-          <div className="mb-6 flex flex-col gap-2 border-b-2 mr-10 pb-2 ml-10">
-            <p className="text-4xl font-bold">Company Listing</p>
+        <div className="flex flex-col w-full max-w-[900px]">
+          <div className="mb-6 flex flex-col gap-2 border-b-2 mx-4 pb-2 md:mx-10">
+            <p className="text-2xl font-bold sm:text-4xl">Company Listing</p>
             <p className="text-lg">All fields marked with * are required</p>
           </div>
-          <div className="flex flex-wrap gap-2 ml-10 mb-10">
+          <div className="flex flex-wrap gap-2 ml-4 mb-10 md:ml-10">
             <Link
               to="/companylistingdetails"
               className="font-medium text-sm text-white p-3 rounded bg-primary"
@@ -385,11 +385,11 @@ export default CompanyListing;
 // Extracted the UI Form into a sub-component to reduce line count of main component
 const AddSlabRow = ({ slab, index, onChange, onRemove }) => (
   <div className="flex flex-col gap-1">
-    <div className="flex gap-2 items-center">
+    <div className="flex flex-wrap gap-2 items-center">
       <input
         type="number"
         placeholder="Min"
-        className="border border-gray-300 px-2 py-1.5 rounded-lg outline-none w-[100px] text-sm  transition"
+        className="border border-gray-300 px-2 py-1.5 rounded-lg outline-none w-full sm:w-[100px] text-sm transition"
         value={slab.minValue}
         onChange={(e) => onChange(index, 'minValue', e.target.value)}
       />
@@ -397,14 +397,14 @@ const AddSlabRow = ({ slab, index, onChange, onRemove }) => (
       <input
         type="number"
         placeholder="Max"
-        className="border border-gray-300 px-2 py-1.5 rounded-lg outline-none w-[100px] text-sm  transition"
+        className="border border-gray-300 px-2 py-1.5 rounded-lg outline-none w-full sm:w-[100px] text-sm transition"
         value={slab.maxValue}
         onChange={(e) => onChange(index, 'maxValue', e.target.value)}
       />
       <input
         type="number"
         placeholder="Bonus"
-        className="border border-gray-300 px-2 py-1.5 rounded-lg outline-none w-[100px] text-sm transition"
+        className="border border-gray-300 px-2 py-1.5 rounded-lg outline-none w-full sm:w-[100px] text-sm  transition"
         value={slab.bonusAmount}
         onChange={(e) => onChange(index, 'bonusAmount', e.target.value)}
       />
@@ -433,7 +433,7 @@ const DynamicPricingConfig = ({
   pricingNotes,
   setPricingNotes,
 }) => (
-  <div className="w-[70%] mt-2 p-4 border border-gray-200 rounded-lg">
+  <div className="w-full sm:w-[70%] mt-2 p-4 border border-gray-200 rounded-lg">
     <div className='flex items-center justify-between mb-3'>
       {sectionTitle('Dynamic Pricing & Bonus Settings')}
     </div>
@@ -461,7 +461,7 @@ const DynamicPricingConfig = ({
         <div>
           <span className="font-semibold text-sm text-gray-800">Bonus Amount Slab Table</span>
         </div>
-        <div className="flex gap-2 text-xs font-medium text-gray-500">
+        <div className="hidden sm:flex gap-2 text-xs font-medium text-gray-500">
           <span className="w-[100px]">Min Value (Rs.)</span>
           <span className="w-[30px]"></span>
           <span className="w-[100px]">Max Value (Rs.)</span>
@@ -515,8 +515,8 @@ const DynamicPricingConfig = ({
 )
 
 const BooleanSelectField = ({ label, value, onChange }) => (
-  <div className="flex flex-col w-[70%] gap-2">
-    <span className="font-medium text-xl">{label}</span>
+  <div className="flex flex-col w-full sm:w-[70%] gap-2">
+    <span className="font-medium text-base sm:text-xl">{label}</span>
     <select
       className="border-2 px-2 py-2 rounded-lg outline-none bg-white"
       value={value.toString()}
@@ -529,7 +529,7 @@ const BooleanSelectField = ({ label, value, onChange }) => (
 );
 
 const PayoutSettingsSection = ({ settings, onChange, canConfigurePayout }) => (
-  <div className="w-[70%] mt-2 p-4 border border-gray-200 rounded-lg space-y-4">
+  <div className="w-full sm:w-[70%] mt-2 p-4 border border-gray-200 rounded-lg space-y-4">
     <div>
       <span className="font-semibold text-base text-gray-800">HSBC UPI Customer Payout</span>
       <p className="text-xs text-gray-500 mt-1">
@@ -585,7 +585,7 @@ const PayoutSettingsSection = ({ settings, onChange, canConfigurePayout }) => (
 );
 
 const StorePaymentSection = ({ settings, onChange, canConfigurePayout }) => (
-  <div className="w-[70%] mt-2 p-4 border border-gray-200 rounded-lg space-y-3">
+  <div className="w-full sm:w-[70%] mt-2 p-4 border border-gray-200 rounded-lg space-y-3">
     <div>
       <span className="font-semibold text-base text-gray-800">Store Payment Permission</span>
       <p className="text-xs text-gray-500 mt-1">
@@ -683,7 +683,7 @@ const CompanyListingForm = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="ml-10 flex flex-col gap-4">
+    <form onSubmit={handleSubmit} className="ml-4 mr-4 flex flex-col gap-4 md:ml-10 md:mr-0">
       <FormInput
         label="Name"
         value={companyName}
@@ -718,7 +718,7 @@ const CompanyListingForm = ({
         onChange={setAadharVerificationRequired}
       />
 
-     <div className="w-[70%]">
+     <div className="w-full sm:w-[70%]">
         <EmailConfiguration
           value={emailConfiguration}
           onChange={setEmailConfiguration}
@@ -737,7 +737,7 @@ const CompanyListingForm = ({
         canConfigurePayout={canConfigurePayout}
       />
 
-      <div className="flex flex-col w-[70%] gap-1.5">
+      <div className="flex flex-col w-full sm:w-[70%] gap-1.5">
         <span className="font-medium text-sm text-gray-700">Attach Documents</span>
         <input
           className="py-2 rounded-lg outline-none text-sm"

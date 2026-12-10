@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { USER_ROLES } from "../../constants/roleConstants";
 import CompanyFilter from "../../components/CompanyFilter";
 import { generateExcelFile } from "../../utils/excelHelper";
+import DataCard, { CardField } from "../../components/DataCard/DataCard";
 
 const succTextColor = "text-green-500";
 const failTextColor = "text-primary";
@@ -270,8 +271,8 @@ const StoreListingTable = () => {
         getData={storeData.getData}
         getDataBySearch={storeData.getDataBySearch}
       />
-      <div className="my-4 px-2 w-full flex flex-col gap-4 items-center">
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-6 gap-2 w-full items-center justify-center">
+      <div className="my-4 px-2 md:px-5 w-full flex flex-col gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-2 w-full items-stretch">
           <button
             className={`${styles.bulkdown_button} w-full`}
             onClick={() => navigate("/storelisting")}
@@ -290,13 +291,14 @@ const StoreListingTable = () => {
           >
             <FaUpload /> Bulk Upload
           </button>
-          <div className="flex w-full items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:col-span-2 xl:col-span-2">
             <div
               className={`${styles.search_bar_wrap} flex items-center w-full`}
+              style={{ width: "100%", maxWidth: "100%", marginLeft: 0 }}
             >
               <input
                 onChange={(e) => setSearchValue(e.target.value)}
-                className="text-sm w-full"
+                className="text-sm w-full min-w-0"
                 type="text"
                 placeholder="Search Store Name/Email/Id/Region"
                 value={searchValue}
@@ -304,25 +306,16 @@ const StoreListingTable = () => {
               <IoMdSearch
                 onClick={storeData.getDataBySearch}
                 size={25}
-                className="ml-2 cursor-pointer"
+                className="ml-2 cursor-pointer shrink-0"
               />
             </div>
-            <div className="block md:hidden mr-3">
+            <div className={`${styles.icons_box} shrink-0`}>
               <IoRefresh
                 onClick={handleSearchClear}
                 size={25}
                 className="cursor-pointer"
               />
             </div>
-          </div>
-          <div
-            className={`${styles.icons_box} hidden md:flex items-center justify-center`}
-          >
-            <IoRefresh
-              onClick={handleSearchClear}
-              size={25}
-              className="cursor-pointer"
-            />
           </div>
           <button
             className={`${styles.bulkdown_button} w-full`}
@@ -533,7 +526,7 @@ const ExtComps = ({
           />
         </div>
       )}
-      <div className="flex items-center w-screen border-b-2 py-4 h-16 bg-white HEADER ">
+      <div className="flex items-center w-full border-b-2 py-4 h-16 bg-white HEADER ">
         <div className="navbar">
           <AdminNavbar sideMenu={sideMenu} setsideMenu={setsideMenu} />
           <SideMenu sideMenu={sideMenu} setsideMenu={setsideMenu} />
@@ -587,7 +580,64 @@ const StoreTable = ({
 
   return (
     <div className={`${styles.pd_cont}`}>
-      <div className="m-2 overflow-x-auto md:m-5">
+      {/* Phones and tablets: cards */}
+      <div className="m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden">
+        {data.map((val, index) => (
+          <DataCard
+            key={val?._id || index}
+            title={val?.storeName || "-"}
+            subtitle={val?.uniqueId || "-"}
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => {
+                    editHandler(val);
+                  }}
+                  className={`${styles.view_btn} px-3 py-1.5 text-sm`}
+                >
+                  Edit
+                </button>
+                <button
+                  className={`${styles.acpt_btn} px-3 py-1.5 text-sm`}
+                  onClick={() => {
+                    deleteConfHandler(val);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            }
+          >
+            <CardField label="Company Name">{val?.companyId?.name || "N/A"}</CardField>
+            <CardField label="Company Code">{val?.companyId?.companyCode || "N/A"}</CardField>
+            <CardField label="Company Payout">
+              {val?.companyId?.buybackPayoutSettings?.enabled ? "Enabled" : "Disabled"}
+            </CardField>
+            <CardField label="Store Payout">
+              {val?.payoutSettings?.enabled ? "Enabled" : "Disabled"}
+            </CardField>
+            <CardField label="Payment Mode">{val?.payoutSettings?.mode || "MANUAL"}</CardField>
+            <CardField label="Ceiling">
+              ₹{Number(val?.payoutSettings?.payoutCeiling || 0).toFixed(2)}
+            </CardField>
+            <CardField label="Approval">
+              {val?.payoutSettings?.approvalEnabled ? "Yes" : "No"}
+            </CardField>
+            <CardField label="Threshold">
+              ₹{Number(val?.payoutSettings?.approvalThreshold || 0).toFixed(2)}
+            </CardField>
+            <CardField label="Email" wide>
+              <span className="break-all">{val?.email || "-"}</span>
+            </CardField>
+            <CardField label="Phone Number">{val?.contactNumber || "-"}</CardField>
+            <CardField label="Region">{val?.region || "-"}</CardField>
+            <CardField label="Address" wide>{val?.address || "-"}</CardField>
+          </DataCard>
+        ))}
+      </div>
+
+      {/* Laptops and desktops: table */}
+      <div className="m-2 hidden overflow-x-auto md:m-5 lg:block">
         <table className="w-full border border-primary">
           <thead className="bg-primary text-white">
             <tr>
@@ -682,15 +732,15 @@ const StoreTable = ({
           </tbody>
         </table>
       </div>
-      <div className="flex flex-row justify-center items-center gap-2 pb-8">
+      <div className="flex flex-row flex-wrap justify-center items-center gap-2 px-2 pb-8">
         <button
-          className={`${styles.view_btn} text-lg px-6 py-2`}
+          className={`${styles.view_btn} text-base sm:text-lg px-6 py-2`}
           onClick={prevHandler}
         >
           Previous
         </button>
         <button
-          className={`${styles.acpt_btn} text-lg px-6 py-2`}
+          className={`${styles.acpt_btn} text-base sm:text-lg px-6 py-2`}
           onClick={nextHandler}
         >
           Next

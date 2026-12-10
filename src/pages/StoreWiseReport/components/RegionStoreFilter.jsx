@@ -42,7 +42,7 @@ const RegionStoreFilter = ({
 
   return (
     <>
-      <div className='relative w-[20%]'>
+      <div className='relative w-full md:w-[20%]'>
         <div
           className={`${styles.filter_button}`}
           onClick={() => setRegionDrop(!regionDrop)}
@@ -64,7 +64,7 @@ const RegionStoreFilter = ({
           </div>
         )}
       </div>
-      <div className='relative w-[35%]'>
+      <div className='relative w-full md:w-[35%]'>
         <div
           className={`${styles.filter_button}`}
           onClick={() => setStoreDrop(!storeDrop)}

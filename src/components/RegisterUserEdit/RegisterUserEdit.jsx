@@ -426,7 +426,7 @@ const RegisterUserEditForm = ({
         boxShadow:
           "rgba(0, 0, 0, 0.3) 0px 0px 10px, rgba(0, 0, 0, 0.1) 0px 5px 12px",
       }}
-      className="items-center bg-white max-w-[900px] flex py-8 mx-auto mt-4 justify-center flex-col"
+      className="items-center bg-white w-full max-w-[900px] flex py-6 sm:py-8 px-3 sm:px-4 md:px-0 mx-auto mt-4 justify-center flex-col"
     >
       <RegisterUserEditSub
         closeHandler={closeHandler}
@@ -453,8 +453,8 @@ const RegisterUserEditForm = ({
 
 const FormFields = ({ formData, handleChange, companyData, isSuperAdmin, isSubAdmin, isLimitedEditor }) => (
   <>
-    <label className="flex flex-col gap-2 w-[70%]">
-      <span className="font-medium text-xl">First name*</span>
+    <label className="flex flex-col gap-2 w-full sm:w-[70%]">
+      <span className="font-medium text-base sm:text-xl">First name*</span>
       <input
         id="firstName"
         name="firstName"
@@ -466,8 +466,8 @@ const FormFields = ({ formData, handleChange, companyData, isSuperAdmin, isSubAd
         required
       />
     </label>
-    <label className="flex flex-col gap-2 w-[70%]">
-      <span className="font-medium text-xl">Last name</span>
+    <label className="flex flex-col gap-2 w-full sm:w-[70%]">
+      <span className="font-medium text-base sm:text-xl">Last name</span>
       <input
         name="lastName"
         id="lastName"
@@ -478,8 +478,8 @@ const FormFields = ({ formData, handleChange, companyData, isSuperAdmin, isSubAd
         type="text"
       />
     </label>
-    <label className="flex flex-col gap-2 w-[70%]">
-      <span className="text-xl font-medium">Email*</span>
+    <label className="flex flex-col gap-2 w-full sm:w-[70%]">
+      <span className="text-base sm:text-xl font-medium">Email*</span>
       <input
         name="email"
         id="email"
@@ -494,8 +494,8 @@ const FormFields = ({ formData, handleChange, companyData, isSuperAdmin, isSubAd
         title={isLimitedEditor ? "Only Super Admin or Sub Admin can change the email" : undefined}
       />
     </label>
-    <label className="flex flex-col w-[70%] gap-2 ">
-      <span className="font-medium text-xl">Mobile Number*</span>
+    <label className="flex flex-col w-full sm:w-[70%] gap-2 ">
+      <span className="font-medium text-base sm:text-xl">Mobile Number*</span>
       <input
         name="phoneNumber"
         id="phoneNumber"
@@ -509,8 +509,8 @@ const FormFields = ({ formData, handleChange, companyData, isSuperAdmin, isSubAd
       />
     </label>
     {(isSuperAdmin || isSubAdmin) && formData.role !== USER_ROLES.SUB_ADMIN && (
-      <label className="flex flex-col w-[70%] gap-2">
-        <span className="font-medium text-xl">Company*</span>
+      <label className="flex flex-col w-full sm:w-[70%] gap-2">
+        <span className="font-medium text-base sm:text-xl">Company*</span>
         <select
           id="companyId"
           name="companyId"
@@ -564,8 +564,8 @@ const StoreFields = ({
 
   if (showAssignedStores) {
     return (
-      <div className="flex flex-col w-[70%] gap-2">
-        <span className="font-medium text-xl">Assigned Stores*</span>
+      <div className="flex flex-col w-full sm:w-[70%] gap-2">
+        <span className="font-medium text-base sm:text-xl">Assigned Stores*</span>
         <div className="relative" ref={dropdownRef}>
           <div
             onClick={() => setShowStoreDropdown(!showStoreDropdown)}
@@ -610,8 +610,8 @@ const StoreFields = ({
 
   if (showSingleStore) {
     return (
-      <label className="flex flex-col w-[70%] gap-2">
-        <span className="font-medium text-xl">Store Name*</span>
+      <label className="flex flex-col w-full sm:w-[70%] gap-2">
+        <span className="font-medium text-base sm:text-xl">Store Name*</span>
         <select
           id="storeId"
           name="storeId"
@@ -682,17 +682,17 @@ const RegisterUserEditSub = ({
   );
 
   return (
-    <div className="flex flex-col w-[900px]">
-      <div className="mb-6 relative flex flex-col gap-2 border-b-2 mr-10 pb-2 ml-10">
+    <div className="flex flex-col w-full min-w-0">
+      <div className="mb-6 relative flex flex-col gap-2 border-b-2 mr-4 pb-2 ml-4 sm:mr-6 sm:ml-6 md:mr-10 md:ml-10">
         <IoClose
           size={35}
           onClick={closeHandler}
           className="absolute right-0 text-primary transition ease hover:rotate-[360deg] duration-500"
         />
-        <p className="text-4xl font-bold">Update User Details</p>
-        <p className="text-lg">All fields marked with * are required</p>
+        <p className="text-2xl sm:text-3xl md:text-4xl font-bold">Update User Details</p>
+        <p className="text-base sm:text-lg">All fields marked with * are required</p>
       </div>
-      <form className="ml-10 flex flex-col gap-4" onSubmit={submitHandler}>
+      <form className="ml-4 sm:ml-6 md:ml-10 flex flex-col gap-4" onSubmit={submitHandler}>
         <FormFields
           formData={formData}
           handleChange={handleChange}
@@ -715,8 +715,8 @@ const RegisterUserEditSub = ({
           isAdminManager={isAdminManager}
         />
         {isLimitedEditor ? (
-          <label className="flex w-[70%] flex-col gap-2">
-            <span className="font-medium text-xl">Role</span>
+          <label className="flex w-full sm:w-[70%] flex-col gap-2">
+            <span className="font-medium text-base sm:text-xl">Role</span>
             <input
               value={formData.role || ""}
               readOnly
@@ -725,8 +725,8 @@ const RegisterUserEditSub = ({
             />
           </label>
         ) : (
-        <label className="flex w-[70%] flex-col gap-2">
-          <span className="font-medium text-xl">Role*</span>
+        <label className="flex w-full sm:w-[70%] flex-col gap-2">
+          <span className="font-medium text-base sm:text-xl">Role*</span>
           <select
             id="role"
             className="outline-none text-base border-2 px-2 py-2 rounded-lg"
@@ -751,8 +751,8 @@ const RegisterUserEditSub = ({
             setFormData={setFormData}
           />
         )}
-        <label className="flex flex-col w-[70%] gap-2">
-          <span className="font-medium text-xl">City</span>
+        <label className="flex flex-col w-full sm:w-[70%] gap-2">
+          <span className="font-medium text-base sm:text-xl">City</span>
           <input
             name="city"
             id="city"
@@ -763,8 +763,8 @@ const RegisterUserEditSub = ({
             type="text"
           />
         </label>
-        <label className="flex flex-col w-[70%] gap-2">
-          <span className="font-medium text-xl">Address</span>
+        <label className="flex flex-col w-full sm:w-[70%] gap-2">
+          <span className="font-medium text-base sm:text-xl">Address</span>
           <input
             name="address"
             id="address"
@@ -778,7 +778,7 @@ const RegisterUserEditSub = ({
         <ChangeReasonFields
           reason={reason}
           onReasonChange={setReason}
-          className="w-[70%]"
+          className="w-full sm:w-[70%]"
         />
         <div className="mt-8">
           <button

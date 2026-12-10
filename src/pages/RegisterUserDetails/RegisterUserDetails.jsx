@@ -15,10 +15,15 @@ import { FaDownload } from 'react-icons/fa6'
 import AdminNavbar from '../../components/Admin_Navbar'
 import SideMenu from '../../components/SideMenu'
 import RegisterUserEdit from '../../components/RegisterUserEdit/RegisterUserEdit'
+import DataCard, { CardField } from '../../components/DataCard/DataCard'
 import { useNavigate } from 'react-router-dom'
 
 const succTextColor = 'text-green-500'
 const failTextColor = 'text-primary'
+const ROLE_BADGE =
+  'inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-800'
+// The shared search box is 250px wide; on narrow phones it shrinks to fit.
+const SEARCH_BOX_STYLE = { width: '100%', marginLeft: 0 }
 
 const downloadExcel = (dataDown) => {
   const fileType =
@@ -274,7 +279,7 @@ const RegisterUserDetails = () => {
           />
         </div>
       )}
-      <div className='flex items-center border-b-2 w-screen h-16 py-4 bg-white HEADER '>
+      <div className='flex items-center border-b-2 w-full h-16 py-4 bg-white HEADER '>
         <div className='navbar'>
           <AdminNavbar setsideMenu={setsideMenu} sideMenu={sideMenu} />
           <SideMenu setsideMenu={setsideMenu} sideMenu={sideMenu} />
@@ -305,7 +310,7 @@ const RegisterUserDetails = () => {
         />
       )}
       {userData.isTableLoaded && (
-        <div className='fixed top-0 left-0 z-49 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+        <div className='fixed top-0 left-0 z-[49] flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
           <BeatLoader
             color='var(--primary-color)'
             loading={userData.isTableLoaded}
@@ -409,8 +414,8 @@ const TableFilters = ({
   const navigate = useNavigate()
 
   return (
-    <div className='m-2 flex flex-col gap-2 items-center w-[100%]'>
-      <div className='flex gap-2 items-center justify-center outline-none mt-5 w-[100%]'>
+    <div className='m-2 flex flex-col gap-2 items-center w-full'>
+      <div className='flex flex-wrap gap-2 items-center justify-center outline-none mt-5 w-full px-2'>
         <button
           className={`${styles.bulkdown_button}`}
           onClick={() => {
@@ -419,36 +424,42 @@ const TableFilters = ({
         >
           <IoMdAdd /> Add User
         </button>
-        <div className={`${styles.search_bar_wrap}`}>
-          <input
-            onChange={(e) => setSearchValue(e.target.value)}
-            className='text-sm'
-            type='text'
-            placeholder='Search Name/Email/Number/UserId'
-            value={searchValue}
-          />
-          <IoMdSearch onClick={handleSearchClick} size={25} />
-        </div>
-        <div className={`${styles.search_bar_wrap}`}>
-          <input
-            onChange={(e) => setRoleValue(e.target.value)}
-            className='text-sm'
-            type='text'
-            placeholder='Search role'
-            value={roleValue}
-          />
-          <IoMdSearch onClick={handleSearchClick} size={25} />
-        </div>
-        {isSuperAdmin && (
-          <div className={`${styles.search_bar_wrap}`}>
+        <div className='w-full sm:w-[250px]'>
+          <div className={`${styles.search_bar_wrap}`} style={SEARCH_BOX_STYLE}>
             <input
-              onChange={(e) => setStoreValue(e.target.value)}
-              className='text-sm'
+              onChange={(e) => setSearchValue(e.target.value)}
+              className='text-sm min-w-0'
               type='text'
-              placeholder='Search Store'
-              value={storeValue}
+              placeholder='Search Name/Email/Number/UserId'
+              value={searchValue}
             />
             <IoMdSearch onClick={handleSearchClick} size={25} />
+          </div>
+        </div>
+        <div className='w-full sm:w-[250px]'>
+          <div className={`${styles.search_bar_wrap}`} style={SEARCH_BOX_STYLE}>
+            <input
+              onChange={(e) => setRoleValue(e.target.value)}
+              className='text-sm min-w-0'
+              type='text'
+              placeholder='Search role'
+              value={roleValue}
+            />
+            <IoMdSearch onClick={handleSearchClick} size={25} />
+          </div>
+        </div>
+        {isSuperAdmin && (
+          <div className='w-full sm:w-[250px]'>
+            <div className={`${styles.search_bar_wrap}`} style={SEARCH_BOX_STYLE}>
+              <input
+                onChange={(e) => setStoreValue(e.target.value)}
+                className='text-sm min-w-0'
+                type='text'
+                placeholder='Search Store'
+                value={storeValue}
+              />
+              <IoMdSearch onClick={handleSearchClick} size={25} />
+            </div>
           </div>
         )}
         <div className={styles.icons_box}>
@@ -464,14 +475,14 @@ const TableFilters = ({
 
       {/* Company Filter */}
       {isSuperAdmin && (
-        <div className='flex gap-2 items-center max-w-md'>
+        <div className='flex flex-wrap gap-2 items-center justify-center w-full px-2'>
           <label className='text-sm font-medium whitespace-nowrap'>
             Filter by Company:
           </label>
           <select
             value={companyFilter}
             onChange={(e) => setCompanyFilter(e.target.value)}
-            className='text-sm bg-transparent border border-gray-300 rounded px-3 py-2 w-64'
+            className='text-sm bg-transparent border border-gray-300 rounded px-3 py-2 w-full sm:w-64'
           >
             <option value=''>All Companies</option>
             {companies.map((company) => (
@@ -546,52 +557,126 @@ const NoStoreRow = ({ val, index, editHandler, deleteConfHandler }) => {
   )
 }
 
+// Phones and tablets: one card per user instead of the wide table.
+const RegisterUserCard = ({ val, stores, editHandler, deleteConfHandler }) => {
+  const fullName = `${val?.firstName || ''} ${val?.lastName || ''}`.trim()
+  return (
+    <DataCard
+      title={fullName || 'Unnamed user'}
+      subtitle={val?.email}
+      badges={<span className={ROLE_BADGE}>{val?.role || '-'}</span>}
+      actions={
+        <div className='flex flex-wrap gap-2 [&>button]:min-h-[36px] [&>button]:flex-1 [&>button]:whitespace-nowrap'>
+          <button
+            className={`${styles.view_btn}`}
+            onClick={() => editHandler(val)}
+          >
+            Edit
+          </button>
+          <button
+            className={`${styles.acpt_btn}`}
+            onClick={() => deleteConfHandler(val?._id, val?.email)}
+          >
+            Delete
+          </button>
+        </div>
+      }
+    >
+      <CardField label='Phone'>{val?.phoneNumber}</CardField>
+      <CardField label='Company'>{val?.companyData?.name || 'N/A'}</CardField>
+      <CardField label='Company code'>
+        {val?.companyData?.companyCode || 'N/A'}
+      </CardField>
+      <CardField label='Store' wide>
+        {stores.length === 0 ? (
+          'N/A'
+        ) : (
+          <ul className='space-y-1'>
+            {stores.map((store, sIdx) => (
+              <li key={`${store?._id || sIdx}`}>
+                <span className='font-medium'>{store?.storeName || 'N/A'}</span>
+                {store?.region ? ` — ${store.region}` : ''}
+                {store?.address && (
+                  <span className='block text-xs text-gray-500'>
+                    {store.address}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardField>
+    </DataCard>
+  )
+}
+
 const RegisterUserTable = ({ data, editHandler, deleteConfHandler }) => {
   return (
-    <div className='m-2 overflow-x-auto md:m-5'>
-      <table className='w-full border border-primary'>
-        <thead className='bg-primary text-white'>
-          <tr>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Action</th>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Name</th>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Email</th>
-            <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>
-              Phone Number
-            </th>
-            <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>
-              Company Name
-            </th>
-            <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>
-              Company Code
-            </th>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Role</th>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Store Name</th>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Region</th>
-            <th className='p-2 text-sm md:p-3 md:text-base'>Address</th>
-          </tr>
-        </thead>
+    <>
+      {/* Phones and tablets: cards */}
+      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+        {data.map((val, index) => (
+          <RegisterUserCard
+            key={val?._id || index}
+            val={val}
+            stores={getStores(val)}
+            editHandler={editHandler}
+            deleteConfHandler={deleteConfHandler}
+          />
+        ))}
+        {data.length === 0 && (
+          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+            No users found.
+          </p>
+        )}
+      </div>
 
-        <tbody>
-          {data.map((val, index) => {
-            const stores = getStores(val)
-            if (stores.length === 0) {
-              return <NoStoreRow val={val} index={index} editHandler={editHandler} deleteConfHandler={deleteConfHandler} />
-            }
-            return stores.map((store, sIdx) => (
-              <UserRow
-                key={`${index}-${sIdx}`}
-                val={val}
-                index={index}
-                store={store}
-                stores={stores}
-                sIdx={sIdx}
-                editHandler={editHandler}
-                deleteConfHandler={deleteConfHandler}
-              />
-            ))
-          })}
-        </tbody>
-      </table>
-    </div>
+      {/* Laptops and desktops: table */}
+      <div className='m-2 hidden overflow-x-auto md:m-5 lg:block'>
+        <table className='w-full border border-primary'>
+          <thead className='bg-primary text-white'>
+            <tr>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Action</th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Name</th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Email</th>
+              <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>
+                Phone Number
+              </th>
+              <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>
+                Company Name
+              </th>
+              <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>
+                Company Code
+              </th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Role</th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Store Name</th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Region</th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Address</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {data.map((val, index) => {
+              const stores = getStores(val)
+              if (stores.length === 0) {
+                return <NoStoreRow val={val} index={index} editHandler={editHandler} deleteConfHandler={deleteConfHandler} />
+              }
+              return stores.map((store, sIdx) => (
+                <UserRow
+                  key={`${index}-${sIdx}`}
+                  val={val}
+                  index={index}
+                  store={store}
+                  stores={stores}
+                  sIdx={sIdx}
+                  editHandler={editHandler}
+                  deleteConfHandler={deleteConfHandler}
+                />
+              ))
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

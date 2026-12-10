@@ -1,6 +1,7 @@
 import React from 'react'
 import { FaDownload, FaUpload } from 'react-icons/fa6'
 import styles from './CompanyListingDetails.module.css'
+import DataCard, { CardField } from '../../components/DataCard/DataCard'
 
 const CONFIG_PENDING = 'Config Pending'
 
@@ -178,6 +179,120 @@ const CompanyTableRow = ({
   </tr>
 )
 
+// Phones and tablets: one card per company instead of the wide table.
+const CompanyCard = ({
+  data,
+  selectedIds,
+  onSelectId,
+  editHandler,
+  deleteConfHandler,
+  openUploadPriceModal,
+  openViewDocsModal,
+}) => (
+  <DataCard
+    title={
+      <span className='flex items-center gap-2'>
+        <input
+          type='checkbox'
+          checked={selectedIds.includes(data._id)}
+          onChange={() => onSelectId(data._id)}
+          className='h-4 w-4 shrink-0 cursor-pointer'
+        />
+        <span className='break-words'>{data.name}</span>
+      </span>
+    }
+    subtitle={data.companyCode}
+    badges={
+      <>
+        <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusBadgeClass(data.dynamicPricingStatus)}`}>
+          Pricing: {getStatusLabel(data.dynamicPricingStatus)}
+        </span>
+        <AadharBadge required={data.aadharVerificationRequired !== false} />
+        <PayoutEnabledBadge enabled={data.buybackPayoutSettings?.enabled === true} />
+      </>
+    }
+    actions={
+      <div className='flex flex-wrap gap-2 [&>button]:min-h-[36px] [&>button]:flex-1 [&>button]:whitespace-nowrap'>
+        <button
+          className={styles.view_btn}
+          onClick={() => {
+            editHandler(data)
+          }}
+        >
+          Edit
+        </button>
+        {deleteConfHandler && (
+          <button
+            className={styles.acpt_btn}
+            onClick={() => {
+              deleteConfHandler(data)
+            }}
+          >
+            Delete
+          </button>
+        )}
+        <button
+          className='bg-blue-500 text-white px-2 py-1 text-xs rounded hover:bg-blue-600 flex items-center justify-center gap-1'
+          onClick={() => {
+            openUploadPriceModal(data)
+          }}
+        >
+          <FaUpload size={12} /> Price Sheet
+        </button>
+      </div>
+    }
+  >
+    <CardField label='Company code'>{data.companyCode}</CardField>
+    <CardField label='Contact'>{data.contactNumber}</CardField>
+    <CardField label='Address' wide>{data.address}</CardField>
+    <CardField label='GST'>{data.gstNumber}</CardField>
+    <CardField label='PAN'>{data.panNumber}</CardField>
+    <CardField label='Remarks' wide>{data.remarks}</CardField>
+    <CardField label='Cooldown (days)'>{data.buybackPayoutSettings?.deviceCooldownDays ?? '-'}</CardField>
+    <CardField label='Device limit'>{data.buybackPayoutSettings?.customerSellLimitCount ?? '-'}</CardField>
+    <CardField label='Limit window (days)'>{data.buybackPayoutSettings?.customerSellLimitWindowDays ?? '-'}</CardField>
+    <CardField label='Store payment mode' wide>
+      {data.storePaymentSettings?.mode
+        ? STORE_PAYMENT_MODE_LABELS[data.storePaymentSettings.mode] || data.storePaymentSettings.mode
+        : '-'}
+    </CardField>
+    <CardField label='Documents' wide>
+      <button
+        type='button'
+        onClick={() => openViewDocsModal(data)}
+        className='text-primary underline'
+      >
+        View Docs
+      </button>
+    </CardField>
+    <CardField label='Price sheets' wide>
+      {data.priceSheets && data.priceSheets.length > 0 ? (
+        <div className='flex flex-col gap-1'>
+          {[...data.priceSheets]
+            .sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt))
+            .slice(0, 2)
+            .map((sheet, idx) => (
+              <a
+                key={idx}
+                href={sheet.fileUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='flex items-center gap-1 text-left text-sm text-blue-600 underline hover:text-blue-800'
+              >
+                <FaDownload className='shrink-0' size={10} />
+                <span className='break-words'>
+                  {sheet.fileName} ({new Date(sheet.uploadedAt).toLocaleDateString()})
+                </span>
+              </a>
+            ))}
+        </div>
+      ) : (
+        <span className='text-gray-400 text-sm'>No files</span>
+      )}
+    </CardField>
+  </DataCard>
+)
+
 const CompanyTable = ({
   tableData,
   editHandler,
@@ -192,6 +307,9 @@ const CompanyTable = ({
   onSelectAll,
 }) => {
   const allSelected = tableData && tableData.length > 0 && selectedIds.length === tableData.length
+  const sortedData = tableData
+    ? [...tableData].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    : []
 
   return (
     <React.Fragment>
@@ -202,7 +320,25 @@ const CompanyTable = ({
           </span>
         </div>
       )}
-      <div className='m-2 overflow-x-auto md:m-5'>
+
+      {/* Phones and tablets: cards */}
+      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+        {sortedData.map((data, index) => (
+          <CompanyCard
+            key={data._id || index}
+            data={data}
+            selectedIds={selectedIds}
+            onSelectId={onSelectId}
+            editHandler={editHandler}
+            deleteConfHandler={deleteConfHandler}
+            openUploadPriceModal={openUploadPriceModal}
+            openViewDocsModal={openViewDocsModal}
+          />
+        ))}
+      </div>
+
+      {/* Laptops and desktops: table */}
+      <div className='m-2 hidden overflow-x-auto md:m-5 lg:block'>
         <table className='w-full border border-primary'>
           <thead className='bg-primary text-white'>
             <tr>
@@ -236,22 +372,19 @@ const CompanyTable = ({
             </tr>
           </thead>
           <tbody>
-            {tableData !== undefined &&
-              [...tableData]
-                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-                .map((data, index) => (
-                  <CompanyTableRow
-                    key={data._id || index}
-                    data={data}
-                    index={index}
-                    selectedIds={selectedIds}
-                    onSelectId={onSelectId}
-                    editHandler={editHandler}
-                    deleteConfHandler={deleteConfHandler}
-                    openUploadPriceModal={openUploadPriceModal}
-                    openViewDocsModal={openViewDocsModal}
-                  />
-                ))}
+            {sortedData.map((data, index) => (
+              <CompanyTableRow
+                key={data._id || index}
+                data={data}
+                index={index}
+                selectedIds={selectedIds}
+                onSelectId={onSelectId}
+                editHandler={editHandler}
+                deleteConfHandler={deleteConfHandler}
+                openUploadPriceModal={openUploadPriceModal}
+                openViewDocsModal={openViewDocsModal}
+              />
+            ))}
           </tbody>
         </table>
       </div>

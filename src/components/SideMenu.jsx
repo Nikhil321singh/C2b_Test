@@ -102,21 +102,29 @@ function SideMenu({ setsideMenu, sideMenu }) {
 
 export default SideMenu
 
-// Slide-in side menu panel; shifted on screen when the menu is open.
+// Slide-in side menu panel; slides fully off-screen (by its own width) when
+// closed. Width scales for phones/tablets and stays 200px on desktops.
 const MENU_PANEL_CLASS =
-  'menu fixed left-[-200px] top-0 w-[200px] h-full bg-slate-300 z-50 flex items-start justify-center overflow-y-auto transition-all duration-950 ease-in '
+  'menu fixed left-0 top-0 h-full w-[78vw] max-w-[260px] md:w-[220px] lg:w-[200px] bg-slate-300 z-50 flex items-start justify-center overflow-y-auto overscroll-contain transition-all duration-950 ease-in '
 
 // Panel and list shared by every role's menu.
 const MenuPanel = ({ sideMenu, children }) => (
-  <div className={MENU_PANEL_CLASS + (sideMenu && 'left-[0]')}>
-    <ul className='list-none flex flex-col pl-[6%] pt-[10%] pb-10 justify-start gap-[2vh] w-full'>
+  <div
+    className={`${MENU_PANEL_CLASS}${
+      sideMenu ? 'translate-x-0' : '-translate-x-full'
+    }`}
+  >
+    <ul className='list-none flex flex-col pl-[6%] pt-[8%] lg:pt-[10%] pb-10 justify-start gap-[1.5vh] lg:gap-[2vh] w-full'>
       {children}
     </ul>
   </div>
 )
 
 const MenuItem = ({ onClick, children }) => (
-  <li className='text-[20px] font-[300] cursor-pointer' onClick={onClick}>
+  <li
+    className='text-base sm:text-lg lg:text-[20px] font-[300] leading-snug cursor-pointer break-words'
+    onClick={onClick}
+  >
     {children}
   </li>
 )
