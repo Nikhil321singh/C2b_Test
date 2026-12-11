@@ -174,15 +174,15 @@ const StoreListing = () => {
           boxShadow:
             "rgba(0, 0, 0, 0.3) 0px 0px 10px, rgba(0, 0, 0, 0.1) 0px 5px 12px",
         }}
-        className="items-center bg-white w-full max-w-[900px] flex py-8 mx-auto mt-4 justify-center flex-col px-4 md:px-8"
+        className="items-center bg-white w-full max-w-[900px] flex py-6 md:py-8 mx-auto mt-4 justify-center flex-col px-4 md:px-8"
       >
-  <div className="flex flex-col w-full">
-  <div className="mb-6 flex flex-col gap-2 border-b-2 pb-2 px-4 md:px-10">
-  <p className="text-4xl font-bold">Store Listing</p>
-            <p className="text-lg">All fields marked with * are required</p>
+        <div className="flex flex-col w-full">
+          <div className="mb-6 flex flex-col gap-2 border-b-2 pb-2 px-2 sm:px-4 md:px-10">
+            <p className="text-2xl font-bold sm:text-3xl md:text-4xl">Store Listing</p>
+            <p className="text-base sm:text-lg">All fields marked with * are required</p>
           </div>
-          <div className="flex flex-wrap gap-2 px-4 md:px-10 mb-10">
-          <button
+          <div className="flex flex-wrap gap-2 px-2 sm:px-4 md:px-10 mb-6 md:mb-10">
+            <button
               onClick={() => navigate("/storelistingtable")}
               className="font-medium text-sm text-white p-3 rounded bg-primary"
             >
@@ -204,12 +204,12 @@ const StoreListing = () => {
 
 const CompanySelect = ({ formData, handleChange, companies }) => (
   <div className="flex flex-col gap-2 w-full md:w-[70%]">
-    <span className="text-xl font-medium">Company*</span>
+    <span className="text-base font-medium sm:text-xl">Company*</span>
     <select
       id="companyId"
       value={formData.companyId}
       name="companyId"
-      className="border-2 px-2 py-2 rounded-lg outline-none"
+      className="w-full border-2 px-2 py-2 rounded-lg outline-none"
       onChange={handleChange}
       required={true}
     >
@@ -240,14 +240,14 @@ const FormField = ({
   minLength,
 }) => (
   <div className="flex flex-col gap-2 w-full md:w-[70%]">
-    <span className="text-xl font-medium">{label}</span>
+    <span className="text-base font-medium sm:text-xl">{label}</span>
     <input
       id={id}
       minLength={minLength}
       name={name}
       value={value}
       onChange={onChange}
-      className="border-2 px-2 py-2 rounded-lg outline-none"
+      className="w-full border-2 px-2 py-2 rounded-lg outline-none"
       type={type}
       required={required}
     />
@@ -277,12 +277,12 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
 
   return (
     <div className="w-full md:w-[70%] mt-2 p-4 border border-gray-200 rounded-lg space-y-4">
-      <h3 className="font-semibold text-xl">Customer Payout</h3>
-      <label className="flex items-center gap-3">
+      <h3 className="font-semibold text-lg sm:text-xl">Customer Payout</h3>
+      <label className="flex items-start gap-3 sm:items-center">
         <input
           id="store-payout-enabled"
           type="checkbox"
-          className="h-5 w-5 cursor-pointer accent-[var(--primary-color)]"
+          className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-[var(--primary-color)] sm:mt-0"
           checked={Boolean(formData.payoutSettings.enabled)}
           onChange={(event) => updatePayout("enabled", event.target.checked)}
         />
@@ -291,7 +291,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
       <div className="flex flex-col gap-2">
         <label className="font-medium">Payment mode</label>
         <select
-          className="border-2 px-3 py-2 rounded-lg"
+          className="w-full border-2 px-3 py-2 rounded-lg"
           value={formData.payoutSettings.mode}
           onChange={(event) => updatePayout("mode", event.target.value)}
         >
@@ -301,11 +301,11 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           <option value="HSBC_NEFT">HSBC NEFT (bank transfer)</option>
         </select>
       </div>
-      <label className="flex items-center gap-3">
+      <label className="flex items-start gap-3 sm:items-center">
         <input
           id="store-payout-approval-enabled"
           type="checkbox"
-          className="h-5 w-5 cursor-pointer accent-[var(--primary-color)]"
+          className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-[var(--primary-color)] sm:mt-0"
           checked={Boolean(formData.payoutSettings.approvalEnabled)}
           onChange={(event) =>
             updatePayout("approvalEnabled", event.target.checked)
@@ -318,7 +318,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           <PayoutFieldHelp label="Store payout ceiling (₹)" field="payoutCeiling" />
         </label>
         <input
-          className="border-2 px-3 py-2 rounded-lg"
+          className="w-full border-2 px-3 py-2 rounded-lg"
           type="number"
           min="0"
           step="0.01"
@@ -335,7 +335,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           <PayoutFieldHelp label="Approval amount (₹)" field="approvalThreshold" />
         </label>
         <input
-          className="border-2 px-3 py-2 rounded-lg"
+          className="w-full border-2 px-3 py-2 rounded-lg"
           type="number"
           min="0"
           step="0.01"
@@ -356,7 +356,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           />
         </label>
         <input
-          className="border-2 px-3 py-2 rounded-lg"
+          className="w-full border-2 px-3 py-2 rounded-lg"
           type="number"
           min="5"
           max="1440"
@@ -382,7 +382,7 @@ const StoreListingForm = ({
   companies,
   setFormData,
 }) => (
-  <form onSubmit={submitHandler} className="flex flex-col gap-4 px-4 md:px-10">
+  <form onSubmit={submitHandler} className="flex flex-col gap-4 px-2 sm:px-4 md:px-10">
     <CompanySelect
       formData={formData}
       handleChange={handleChange}
@@ -436,10 +436,10 @@ const StoreListingForm = ({
       required
     />
     <PayoutSettingsSection formData={formData} setFormData={setFormData} />
-    <div className="mt-8">
+    <div className="mt-6 md:mt-8">
       <button
         type="submit"
-        className="font-medium text-sm text-white p-3 rounded bg-primary"
+        className="w-full font-medium text-sm text-white p-3 rounded bg-primary sm:w-auto"
       >
         Submit Form
       </button>

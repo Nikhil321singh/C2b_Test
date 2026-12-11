@@ -262,12 +262,12 @@ const RegisterUser = () => {
           boxShadow:
             'rgba(0, 0, 0, 0.3) 0px 0px 10px, rgba(0, 0, 0, 0.1) 0px 5px 12px',
         }}
-        className='items-center bg-white max-w-[900px] flex py-8 mx-auto mt-4 justify-center flex-col'
+        className='items-center bg-white w-full max-w-[900px] flex py-6 sm:py-8 px-3 sm:px-4 md:px-0 mx-auto mt-4 justify-center flex-col'
       >
-        <div className='flex flex-col w-[900px]'>
-          <div className='mb-6 flex flex-col gap-2 border-b-2 pb-2 mr-10 ml-10'>
-            <div className='flex items-center gap-6 justify-center flex-wrap'>
-              <p className='text-4xl font-bold'>Register User</p>
+        <div className='flex flex-col w-full min-w-0'>
+          <div className='mb-6 flex flex-col gap-2 border-b-2 pb-2 mr-4 ml-4 sm:mr-6 sm:ml-6 md:mr-10 md:ml-10'>
+            <div className='flex items-center gap-4 sm:gap-6 justify-center flex-wrap text-center'>
+              <p className='text-2xl sm:text-3xl md:text-4xl font-bold'>Register User</p>
               <button
                 onClick={() => setModal((m) => ({ ...m, bulk: true }))}
                 className='font-medium text-sm text-white px-4 py-2 rounded bg-primary'
@@ -275,10 +275,10 @@ const RegisterUser = () => {
                 Bulk Upload
               </button>
             </div>
-            <p className='text-lg'>All fields marked with * are required</p>
+            <p className='text-base sm:text-lg'>All fields marked with * are required</p>
           </div>
 
-          <div className='flex flex-wrap gap-2 ml-10 mb-10'>
+          <div className='flex flex-wrap gap-2 ml-4 sm:ml-6 md:ml-10 mb-10'>
             <button
               onClick={() => navigate('/registeruserdetails')}
               className='font-medium text-sm text-white p-3 rounded bg-primary'

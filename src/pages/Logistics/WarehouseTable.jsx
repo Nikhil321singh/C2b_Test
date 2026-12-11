@@ -163,7 +163,7 @@ export const WarehouseTable = ({ leads, onAction, selectedIds, onToggle, onToggl
   const allSelected = bookable.length > 0 && bookable.every((l) => selectedIds.includes(l._id))
 
   return (
-  <div className='hidden md:block overflow-x-auto rounded-lg border border-primary'>
+  <div className='hidden lg:block overflow-x-auto rounded-lg border border-primary'>
     <table className='w-full min-w-[1800px]'>
       <thead className='bg-primary text-white'>
         <tr>
@@ -309,9 +309,9 @@ CardField.propTypes = {
   wide: PropTypes.bool,
 }
 
-// Phones: one card per item with the key dispatch fields and the same actions.
+// Phones and tablets: one card per item with the key dispatch fields and the same actions.
 export const WarehouseCards = ({ leads, onAction, selectedIds, onToggle }) => (
-  <div className='md:hidden flex flex-col gap-3'>
+  <div className='lg:hidden flex flex-col gap-3 md:grid md:grid-cols-2'>
     {leads.map((lead) => (
       <div
         key={`${lead.lotId}-${lead._id}`}
