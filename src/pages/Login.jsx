@@ -250,11 +250,11 @@ const Login = () => {
         redirectUser(profile.role, navigate)
       })
       .catch((err) => {
-        toast.error('Please enter correct login credentials')
-        setIsLoading(false)
-        setError(
+        const message =
           err.response?.data?.error || 'Please enter correct login credentials'
-        )
+        toast.error(message)
+        setIsLoading(false)
+        setError(message)
       })
   }
 
