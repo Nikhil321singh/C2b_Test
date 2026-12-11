@@ -21,6 +21,7 @@ import PurchaseReceipt from "../components/PurchaseReceipt";
 import { IoArrowBack } from "react-icons/io5";
 import { toast } from "react-hot-toast";
 import { getSellNowErrorMessage } from "../utils/payoutErrorMessages";
+import LimitBlockedModal from "../components/PayoutLimit/LimitBlockedModal";
 export const CouponCard = ({ title, code, hanldePermanenet, isSelected }) => {
   return (
     <div
@@ -153,6 +154,8 @@ const SpecialOffers = () => {
   const [discountData, setDiscountData] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  // Store payout limit too low for this sale: offer "Request more limit".
+  const [limitBlocked, setLimitBlocked] = useState(null);
   const responseData = useSelector((state) => state.responseData);
   const Price = useSelector((state) => state.responseData.price);
   const [isSelected, setIsSelected] = useState(null);
@@ -294,7 +297,12 @@ const SpecialOffers = () => {
         navigate("/productsold");
       })
       .catch((err) => {
-        toast.error(getSellNowErrorMessage(err));
+        const data = err?.response?.data;
+        if (data?.errorCode === "PAYOUT_LIMIT_TOO_LOW" && data?.payoutLimit?.storeId) {
+          setLimitBlocked(data.payoutLimit);
+        } else {
+          toast.error(getSellNowErrorMessage(err));
+        }
         setIsLoading(false);
       });
   };
@@ -346,6 +354,9 @@ const SpecialOffers = () => {
         couponCode={couponCode}
         couponDiscount={couponDiscount}
       />
+      {limitBlocked && (
+        <LimitBlockedModal details={limitBlocked} onClose={() => setLimitBlocked(null)} />
+      )}
     </div>
   );
 };
