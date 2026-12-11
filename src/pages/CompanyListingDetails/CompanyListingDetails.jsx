@@ -10,6 +10,7 @@ import CompanyTable from './CompanyTable'
 import CompanyListingModals from './CompanyListingModals'
 import { handleDownload } from './excelUtils'
 import { toast } from 'react-hot-toast'
+import { USER_ROLES } from '../../constants/roleConstants'
 
 const pageLimit = 10
 
@@ -181,17 +182,22 @@ const useCompanyBulkActions = ({ token, onTableReload, onStatusReload }) => {
 const SearchActionBar = ({
   searchValue, setSearchValue, getDataBySearch, pricingFilter, setPricingFilter,
   searchParams, setSearchParams, navigate, loadStatuses, onExportConfig, totalCount,
+  canAddCompany = true,
 }) => (
-  <div className='flex gap-2 justify-center mt-5 flex-wrap'>
-    <button className={styles.bulkdown_button} onClick={() => navigate('/companylisting')}>
-      <IoMdAdd size={24} /> Add Company
-    </button>
-    <div className={styles.search_bar_wrap}>
-      <input value={searchValue} onChange={(e) => setSearchValue(e.target.value)} placeholder='Search...' />
-      <IoMdSearch size={25} onClick={getDataBySearch} />
+  <div className='flex gap-2 justify-center mt-5 flex-wrap px-2 lg:px-0'>
+    {canAddCompany && (
+      <button className={`${styles.bulkdown_button} w-full justify-center sm:w-auto`} onClick={() => navigate('/companylisting')}>
+        <IoMdAdd size={24} /> Add Company
+      </button>
+    )}
+    <div className='w-full sm:w-[350px]'>
+      <div className={styles.search_bar_wrap} style={{ width: '100%' }}>
+        <input value={searchValue} onChange={(e) => setSearchValue(e.target.value)} placeholder='Search...' />
+        <IoMdSearch size={25} onClick={getDataBySearch} />
+      </div>
     </div>
     <select
-      className='border-2 px-2 py-1 rounded-lg outline-none bg-white'
+      className='border-2 px-2 py-1 rounded-lg outline-none bg-white w-full sm:w-auto'
       value={pricingFilter}
       onChange={(e) => {
         const value = e.target.value
@@ -213,10 +219,10 @@ const SearchActionBar = ({
     <div className={styles.icons_box}>
       <IoRefresh onClick={() => { loadStatuses() }} className='' size={25} />
     </div>
-    <button className={styles.bulkdown_button} onClick={onExportConfig}>
+    <button className={`${styles.bulkdown_button} w-full justify-center sm:w-auto`} onClick={onExportConfig}>
       <FaDownload /> Export Pricing Config
     </button>
-    <button className={styles.bulkdown_button} onClick={() => handleDownload(totalCount)}>
+    <button className={`${styles.bulkdown_button} w-full justify-center sm:w-auto`} onClick={() => handleDownload(totalCount)}>
       <FaDownload /> Bulk Download
     </button>
   </div>
@@ -293,15 +299,15 @@ const BulkConfirmModal = ({ title, description, action, selectedIds, isBulkLoadi
           This will {action ? 'enable' : 'disable'} {description}
           for <strong>{selectedIds.length}</strong> selected {selectedIds.length === 1 ? 'company' : 'companies'}. Continue?
         </p>
-        <div className='flex gap-3 justify-end'>
-          <button type='button' onClick={onCancel} className='border-2 border-gray-300 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50'>
+        <div className='flex flex-col-reverse gap-3 sm:flex-row sm:justify-end'>
+          <button type='button' onClick={onCancel} className='w-full border-2 border-gray-300 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 sm:w-auto'>
             Cancel
           </button>
           <button
             type='button'
             onClick={onConfirm}
             disabled={isBulkLoading}
-            className={`font-medium text-sm text-white px-4 py-2 rounded ${
+            className={`w-full font-medium text-sm text-white px-4 py-2 rounded sm:w-auto ${
               action ? CONFIRM_ENABLE_CLASS : CONFIRM_DISABLE_CLASS
             } disabled:opacity-50`}
           >
@@ -348,6 +354,10 @@ const CompanyTableSection = ({
 const CompanyListingDetails = () => {
   const token = sessionStorage.getItem('authToken')
   const navigate = useNavigate()
+  // Sub Admin: sees and edits the assigned companies; only Super Admin adds
+  // or deletes companies.
+  const isSubAdmin =
+    JSON.parse(sessionStorage.getItem('profile') || 'null')?.role === USER_ROLES.SUB_ADMIN
 
   const [tableData, setTableData] = useState()
   const [currentPage, setCurrentPage] = useState(0)
@@ -487,6 +497,7 @@ const CompanyListingDetails = () => {
         {...{ searchValue, setSearchValue, getDataBySearch, pricingFilter,
           setPricingFilter, searchParams, setSearchParams, navigate,
           loadStatuses, onExportConfig, totalCount }}
+        canAddCompany={!isSubAdmin}
       />
 
       <BulkActionBar {...{ selectedIds, handleBulkToggle, handleBulkAadharToggle, handleBulkPayoutToggle, isBulkLoading, setSelectedIds }} />
@@ -522,7 +533,8 @@ const CompanyListingDetails = () => {
       />
 
       <CompanyTableSection
-        {...{ tableData, pricingFilter, pricingStatusMap, editHandler, deleteConfHandler,
+        {...{ tableData, pricingFilter, pricingStatusMap, editHandler,
+          deleteConfHandler: isSubAdmin ? null : deleteConfHandler,
           openViewDocsModal, openUploadPriceModal, setCurrentPage, currentPage,
           maxPages, selectedIds, setSelectedIds }}
       />

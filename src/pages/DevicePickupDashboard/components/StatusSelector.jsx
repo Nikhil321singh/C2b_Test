@@ -8,9 +8,9 @@ const StatusSelector = ({
   confHandler,
   userRole,
 }) => (
-  <div className='mx-2 flex gap-2'>
+  <div className='mx-2 flex flex-col gap-2 sm:flex-row'>
     <select
-      className='border-2 w-1/2 outline-none border-primary bg-primary text-white text-[12px] px-4 py-2 rounded'
+      className='w-full border-2 outline-none border-primary bg-primary text-white text-[12px] px-4 py-2 rounded sm:w-1/2'
       value={selectedStatus}
       onChange={handleStatusUpdate}
     >
@@ -21,12 +21,12 @@ const StatusSelector = ({
       <option value='On Hold'>On Hold</option>
       <option value='Cancelled'>Cancelled</option>
     </select>
-    {['Super Admin', 'Company Admin', 'Manager', 'Store Admin', 'Admin'].includes(
+    {['Super Admin', 'Sub Admin', 'Company Admin', 'Manager', 'Store Admin', 'Admin'].includes(
       userRole
     ) && (
       <button
         onClick={confHandler}
-        className='border-2 w-1/2 border-primary bg-primary text-white text-[12px] px-4 py-2 rounded'
+        className='w-full border-2 border-primary bg-primary text-white text-[12px] px-4 py-2 rounded sm:w-1/2'
       >
         Request For Payment
       </button>

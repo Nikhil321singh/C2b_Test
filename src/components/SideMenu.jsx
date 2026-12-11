@@ -18,6 +18,7 @@ const useNavigationHandlers = (setsideMenu, sideMenu, profile) => {
       profile.role === USER_ROLES.ADMIN_MANAGER ||
       profile.role === USER_ROLES.MANAGER ||
       profile.role === USER_ROLES.COMPANY_ADMIN ||
+      profile.role === USER_ROLES.SUB_ADMIN ||
       profile.role === USER_ROLES.STORE_ADMIN
     ) {
       navigate('/customertable')
@@ -47,7 +48,10 @@ const useNavigationHandlers = (setsideMenu, sideMenu, profile) => {
     handleProfile: createNavigationHandler('/profile'),
     handleRegister: createNavigationHandler('/registeruser'),
     handleStoreListing: createNavigationHandler('/storelisting'),
-    handleCompanyListing: createNavigationHandler('/companylisting'),
+    handleCompanyListing: createNavigationHandler(
+      // Sub Admin cannot add companies: open the list of assigned companies.
+      profile.role === USER_ROLES.SUB_ADMIN ? '/companylistingdetails' : '/companylisting',
+    ),
     handleTechnician: createNavigationHandler('/technicianwisereport'),
     handleStoreReport: createNavigationHandler('/storewisereport'),
     adminDashboard: createNavigationHandler('/admindashboard'),
@@ -59,6 +63,7 @@ const useNavigationHandlers = (setsideMenu, sideMenu, profile) => {
     handleDynamicPricing: createNavigationHandler('/dynamic-pricing'),
     handlePayoutManagement: createNavigationHandler('/payout-management'),
     handleStorePayments: createNavigationHandler('/store-payments'),
+    handlePayoutLimits: createNavigationHandler('/payout-limits'),
     handleLogout,
   }
 }
@@ -70,6 +75,7 @@ function SideMenu({ setsideMenu, sideMenu }) {
   return (
     <>
       {(profile.role === USER_ROLES.SUPER_ADMIN ||
+        profile.role === USER_ROLES.SUB_ADMIN ||
         profile.role === USER_ROLES.COMPANY_ADMIN ||
         profile.role === USER_ROLES.SUPER_ADMIN_UNICORN) && (
         <SuperAdminProfile sideMenu={sideMenu} profile={profile} {...handlers} />
@@ -97,21 +103,29 @@ function SideMenu({ setsideMenu, sideMenu }) {
 
 export default SideMenu
 
-// Slide-in side menu panel; shifted on screen when the menu is open.
+// Slide-in side menu panel; slides fully off-screen (by its own width) when
+// closed. Width scales for phones/tablets and stays 200px on desktops.
 const MENU_PANEL_CLASS =
-  'menu fixed left-[-200px] top-0 w-[200px] h-full bg-slate-300 z-50 flex items-start justify-center overflow-y-auto transition-all duration-950 ease-in '
+  'menu fixed left-0 top-0 h-full w-[78vw] max-w-[260px] md:w-[220px] lg:w-[200px] bg-slate-300 z-50 flex items-start justify-center overflow-y-auto overscroll-contain transition-all duration-950 ease-in '
 
 // Panel and list shared by every role's menu.
 const MenuPanel = ({ sideMenu, children }) => (
-  <div className={MENU_PANEL_CLASS + (sideMenu && 'left-[0]')}>
-    <ul className='list-none flex flex-col pl-[6%] pt-[10%] pb-10 justify-start gap-[2vh] w-full'>
+  <div
+    className={`${MENU_PANEL_CLASS}${
+      sideMenu ? 'translate-x-0' : '-translate-x-full'
+    }`}
+  >
+    <ul className='list-none flex flex-col pl-[6%] pt-[8%] lg:pt-[10%] pb-10 justify-start gap-[1.5vh] lg:gap-[2vh] w-full'>
       {children}
     </ul>
   </div>
 )
 
 const MenuItem = ({ onClick, children }) => (
-  <li className='text-[20px] font-[300] cursor-pointer' onClick={onClick}>
+  <li
+    className='text-base sm:text-lg lg:text-[20px] font-[300] leading-snug cursor-pointer break-words'
+    onClick={onClick}
+  >
     {children}
   </li>
 )
@@ -128,6 +142,7 @@ const AdminManagerMenu = ({
   adminDashboard,
   handlePayoutManagement,
   handleStorePayments,
+  handlePayoutLimits,
   handleLogout,
 }) => (
   <MenuPanel sideMenu={sideMenu}>
@@ -141,6 +156,7 @@ const AdminManagerMenu = ({
     <MenuItem onClick={adminDashboard}>Admin Dashboard</MenuItem>
     <MenuItem onClick={handlePayoutManagement}>Customer Payouts</MenuItem>
     <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
+    <MenuItem onClick={handlePayoutLimits}>Payout Limits</MenuItem>
     <MenuItem onClick={handleLogout}>Logout</MenuItem>
   </MenuPanel>
 )
@@ -188,6 +204,7 @@ const StoreAdminMenu = ({
   handleHome,
   handlpickup,
   handleStorePayments,
+  handlePayoutLimits,
   handleProfile,
   handleLogout,
 }) => (
@@ -195,6 +212,7 @@ const StoreAdminMenu = ({
     <MenuItem onClick={handleHome}>Home</MenuItem>
     <MenuItem onClick={handlpickup}>Pickup & Cancel Device</MenuItem>
     <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
+    <MenuItem onClick={handlePayoutLimits}>Payout Limits</MenuItem>
     <MenuItem onClick={handleProfile}>Profile</MenuItem>
     <MenuItem onClick={handleLogout}>Logout</MenuItem>
   </MenuPanel>
@@ -222,25 +240,35 @@ const SuperAdminProfile = ({
   handleDynamicPricing,
   handlePayoutManagement,
   handleStorePayments,
+  handlePayoutLimits,
 }) => {
   const isCompanyAdmin = profile.role === USER_ROLES.COMPANY_ADMIN
   const isSuperAdmin = profile.role === USER_ROLES.SUPER_ADMIN
+  // Sub Admin: their assigned companies. Settings shared by every company
+  // (pricing, coupons, dynamic pricing, warehouse) stay with Super Admin.
+  const isSubAdmin = profile.role === USER_ROLES.SUB_ADMIN
+  const showsGlobalSettings = !isCompanyAdmin && !isSubAdmin
   return (
     <MenuPanel sideMenu={sideMenu}>
       <MenuItem onClick={handleHome}>Home</MenuItem>
       <MenuItem onClick={handleProfile}>Profile</MenuItem>
-      {!isCompanyAdmin && <MenuItem onClick={handleGrade}>Grade Pricing</MenuItem>}
+      {showsGlobalSettings && <MenuItem onClick={handleGrade}>Grade Pricing</MenuItem>}
       <MenuItem onClick={handleRegister}>Register User</MenuItem>
       <MenuItem onClick={handleBulkUploadHistory}>Bulk Upload History</MenuItem>
       <MenuItem onClick={handleStoreListing}>Store Listing</MenuItem>
       <MenuItem onClick={handleStoreReport}>Store Report</MenuItem>
       <MenuItem onClick={handlePayoutManagement}>Customer Payouts</MenuItem>
       <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
+      <MenuItem onClick={handlePayoutLimits}>Payout Limits</MenuItem>
       <MenuItem onClick={handleQuoteTracking}>Quote Tracking</MenuItem>
-      {!isCompanyAdmin && <MenuItem onClick={handleCouponManagement}>Coupon Management</MenuItem>}
+      {showsGlobalSettings && <MenuItem onClick={handleCouponManagement}>Coupon Management</MenuItem>}
       <MenuItem onClick={handleTable}>Customer Table</MenuItem>
-      {!isCompanyAdmin && <MenuItem onClick={handleCompanyListing}>Company Listing</MenuItem>}
-      {!isCompanyAdmin && <MenuItem onClick={handleDynamicPricing}>Dynamic Pricing</MenuItem>}
+      {!isCompanyAdmin && (
+        <MenuItem onClick={handleCompanyListing}>
+          {isSubAdmin ? 'My Companies' : 'Company Listing'}
+        </MenuItem>
+      )}
+      {showsGlobalSettings && <MenuItem onClick={handleDynamicPricing}>Dynamic Pricing</MenuItem>}
       <MenuItem onClick={handlpickup}>Pickup & Cancel Device</MenuItem>
       {isSuperAdmin && <MenuItem onClick={handleLogistics}>Warehouse & Logistics</MenuItem>}
       <MenuItem onClick={handleTechnician}>Technician Report</MenuItem>

@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { MdOutlineAccountBalanceWallet } from "react-icons/md";
 import User_Logo from "../../assets/User_Logo.jpg";
 import { IoClose } from "react-icons/io5";
 import styles from "./ProfileBox.module.css";
 import { GiHamburgerMenu } from "react-icons/gi";
 import axiosInstance from "../../utils/axiosInterceptor";
 import SecureField from "../SecureField";
+import NotificationBell from "../NotificationBell/NotificationBell";
+import { USER_ROLES } from "../../constants/roleConstants";
 
 function setName(firstName, lastName) {
   if (!firstName && !lastName) {
@@ -27,12 +30,18 @@ function setName(firstName, lastName) {
 
 const ProfileBox = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [userName, setUserName] = useState();
   const [userEmail, setUserEmail] = useState();
   const [userRole, setUserRole] = useState();
   const [profileOpen, setProfileOpen] = useState(false);
   const [isLoggenIn, setIsLoggedIn] = useState(false);
   const currentDomain = window.location.origin;
+  const isTechnician = userRole === USER_ROLES.TECHNICIAN;
+  // Sale Users get Payout Limit as a tab in the header; other roles keep it
+  // in the profile menu.
+  const isSaleUser = userRole === USER_ROLES.SALE_USER;
+  const onPayoutLimit = pathname === "/payout-limits";
 
 
   useEffect(() => {
@@ -72,20 +81,50 @@ const ProfileBox = () => {
   const handlePwdChange = () => {
     navigate("/changepassword");
   };
+  const handlePayoutLimit = () => {
+    setProfileOpen(false);
+    navigate("/payout-limits");
+  };
   if (currentDomain === import.meta.env.VITE_BUYBACK_URL) {
     return     <div className="select-none flex ml-4 z-40 gap-2  flex-row-reverse items-center">
           </div>
   }
 
   return (
-    <div className="select-none flex ml-4 z-40 gap-2 flex-row-reverse items-center">
-      <GiHamburgerMenu size={24} className="w-[60px]" onClick={profileHandler}/>
-      <p className=" text-base  md:text-xl">{userName}</p>
+    // Phones: tighter spacing, smaller menu icon area and a shortened name so
+    // everything fits on one line; full size from tablets up.
+    <div className="select-none flex min-w-0 ml-2 sm:ml-4 z-40 gap-1.5 sm:gap-2 flex-row-reverse items-center">
+      <GiHamburgerMenu size={24} className="w-9 shrink-0 cursor-pointer sm:w-[60px]" onClick={profileHandler}/>
+      <p className="min-w-0 max-w-[80px] truncate text-sm min-[400px]:max-w-[120px] sm:max-w-[200px] sm:text-base md:max-w-none md:text-xl" title={userName}>{userName}</p>
       <img
-        className="w-[30px]"
+        className="w-[26px] shrink-0 sm:w-[30px]"
         src={User_Logo}
         alt=""
       />
+      {/* Seller header: unread count loads when the page opens or is
+          refreshed, not on a timer. Technicians have no payout alerts. */}
+      {isLoggenIn && !isTechnician && (
+        <div className="shrink-0 sm:mr-2">
+          <NotificationBell pollIntervalMs={0} />
+        </div>
+      )}
+      {isLoggenIn && isSaleUser && (
+        <button
+          type="button"
+          onClick={handlePayoutLimit}
+          title="Payout Limit"
+          aria-label="Payout Limit"
+          aria-current={onPayoutLimit ? "page" : undefined}
+          className={`flex shrink-0 items-center gap-1.5 h-9 sm:h-10 rounded-full border px-2 sm:px-2.5 md:px-4 text-sm font-medium whitespace-nowrap transition-colors ${
+            onPayoutLimit
+              ? "border-primary bg-rose-50 text-primary"
+              : "border-gray-300 text-gray-700 hover:border-primary hover:text-primary"
+          }`}
+        >
+          <MdOutlineAccountBalanceWallet size={20} />
+          <span className="hidden md:inline">Payout Limit</span>
+        </button>
+      )}
       {isLoggenIn && (
         <div
           className={`${styles.prof_box_wrap} ${
@@ -107,6 +146,11 @@ const ProfileBox = () => {
             <p className="font-medium underline text-primary">
               <SecureField value={userEmail} type="email" />
             </p>
+            {!isTechnician && !isSaleUser && (
+              <div className={`${styles.button_wrap}`}>
+                <button onClick={handlePayoutLimit}>Payout Limit</button>
+              </div>
+            )}
             <div className={`${styles.button_wrap}`}>
               <button onClick={handlePwdChange}>Change Password</button>
             </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import PropTypes from 'prop-types'
 import { useNavigate } from 'react-router-dom'
-import { IoMdNotificationsOutline } from 'react-icons/io'
+import { IoMdNotifications, IoMdNotificationsOutline } from 'react-icons/io'
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -31,7 +32,9 @@ const timeAgo = (value) => {
   return `${Math.floor(hours / 24)}d`
 }
 
-const NotificationBell = () => {
+// pollIntervalMs: how often the unread count is refreshed while the page is
+// open. 0 = only once when the page opens (or is refreshed).
+const NotificationBell = ({ pollIntervalMs = POLL_INTERVAL_MS }) => {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
@@ -65,25 +68,37 @@ const NotificationBell = () => {
     }
   }, [])
 
-  // Poll the unread count while mounted.
+  // Unread count: once when the page opens, then (if asked) every interval.
   useEffect(() => {
     if (!hasToken) {
       return undefined
     }
     refreshUnread()
-    const timer = setInterval(refreshUnread, POLL_INTERVAL_MS)
+    if (!pollIntervalMs) {
+      return undefined
+    }
+    const timer = setInterval(refreshUnread, pollIntervalMs)
     return () => clearInterval(timer)
-  }, [hasToken, refreshUnread])
+  }, [hasToken, refreshUnread, pollIntervalMs])
 
-  // Close on outside click.
+  // Close on outside click or Escape.
   useEffect(() => {
     const onClick = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setOpen(false)
       }
     }
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+      }
+    }
     document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [])
 
   const toggle = () => {
@@ -131,14 +146,15 @@ const NotificationBell = () => {
   let listContent
   if (loading) {
     listContent = (
-      <div className='px-4 py-6 text-sm text-center text-gray-500'>
+      <div className='px-4 py-8 text-sm text-center text-gray-500'>
         Loading…
       </div>
     )
   } else if (items.length === 0) {
     listContent = (
-      <div className='px-4 py-6 text-sm text-center text-gray-500'>
-        No notifications
+      <div className='flex flex-col items-center gap-2 px-4 py-10 text-center text-gray-500'>
+        <IoMdNotificationsOutline size={36} className='text-gray-300' />
+        <span className='text-sm'>You are all caught up</span>
       </div>
     )
   } else {
@@ -148,62 +164,80 @@ const NotificationBell = () => {
         key={item._id}
         onClick={() => onItemClick(item)}
         className={
-          'w-full text-left px-4 py-3 border-b last:border-b-0 hover:bg-gray-50 ' +
-          (item.read ? 'bg-white' : 'bg-blue-50')
+          'flex w-full gap-3 text-left px-4 py-3 border-b border-gray-100 last:border-b-0 transition-colors hover:bg-gray-50 ' +
+          (item.read ? 'bg-white' : 'bg-rose-50/60')
         }
       >
-        <div className='flex items-start justify-between gap-2'>
-          <span className='text-sm font-medium text-gray-900'>
-            {item.title}
+        <span
+          aria-hidden='true'
+          className={'mt-1.5 h-2 w-2 shrink-0 rounded-full ' + (item.read ? 'bg-transparent' : 'bg-primary')}
+        />
+        <span className='min-w-0 flex-1'>
+          <span className='flex items-start justify-between gap-2'>
+            <span className={'text-sm text-gray-900 ' + (item.read ? 'font-normal' : 'font-semibold')}>
+              {item.title}
+            </span>
+            <span className='text-[11px] text-gray-400 whitespace-nowrap'>
+              {timeAgo(item.createdAt)}
+            </span>
           </span>
-          <span className='text-[11px] text-gray-400 whitespace-nowrap'>
-            {timeAgo(item.createdAt)}
-          </span>
-        </div>
-        {item.body && (
-          <p className='mt-0.5 text-xs text-gray-600'>{item.body}</p>
-        )}
+          {item.body && (
+            <span className='mt-0.5 block text-xs leading-snug text-gray-600'>{item.body}</span>
+          )}
+        </span>
       </button>
     ))
   }
 
   return (
-    <div ref={containerRef} className='relative mr-4'>
+    <div ref={containerRef} className='relative flex items-center'>
       <button
         type='button'
         onClick={toggle}
-        aria-label='Notifications'
-        className='relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-gray-100'
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+        aria-expanded={open}
+        title='Notifications'
+        className={
+          'relative flex items-center justify-center w-10 h-10 rounded-full text-gray-700 transition-colors hover:bg-gray-100 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
+          (open ? 'bg-gray-100 text-primary' : '')
+        }
       >
-        <IoMdNotificationsOutline size={24} />
+        {unreadCount > 0 ? <IoMdNotifications size={26} /> : <IoMdNotificationsOutline size={26} />}
         {unreadCount > 0 && (
-          <span className='absolute top-1 right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white bg-red-500 rounded-full'>
+          <span className='absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold leading-none text-white bg-primary rounded-full ring-2 ring-white'>
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className='absolute right-0 top-12 w-80 max-w-[90vw] bg-white border border-gray-200 shadow-lg rounded-md z-[200]'>
-          <div className='flex items-center justify-between px-4 py-2 border-b'>
-            <span className='font-semibold text-sm'>Notifications</span>
+        <div className='fixed left-2 right-2 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-96 bg-white border border-gray-200 shadow-xl rounded-lg overflow-hidden z-[200]'>
+          <div className='flex items-center justify-between px-4 py-3 border-b border-gray-200'>
+            <span className='flex items-center gap-2'>
+              <span className='font-semibold text-sm text-gray-900'>Notifications</span>
+              {unreadCount > 0 && (
+                <span className='px-2 py-0.5 text-[11px] font-semibold text-primary bg-rose-50 rounded-full'>
+                  {unreadCount} new
+                </span>
+              )}
+            </span>
             {unreadCount > 0 && (
               <button
                 type='button'
                 onClick={onMarkAll}
-                className='text-xs text-blue-600 hover:text-blue-800'
+                className='text-xs font-medium text-primary hover:underline'
               >
-                Mark all read
+                Mark all as read
               </button>
             )}
           </div>
 
-          <div className='max-h-96 overflow-y-auto'>{listContent}</div>
+          <div className='max-h-[60vh] sm:max-h-96 overflow-y-auto'>{listContent}</div>
 
           <button
             type='button'
             onClick={viewAll}
-            className='w-full px-4 py-2 text-xs font-medium text-blue-600 border-t hover:bg-gray-50'
+            className='w-full px-4 py-2.5 text-sm font-medium text-primary border-t border-gray-200 hover:bg-gray-50'
           >
             View all notifications
           </button>
@@ -211,6 +245,10 @@ const NotificationBell = () => {
       )}
     </div>
   )
+}
+
+NotificationBell.propTypes = {
+  pollIntervalMs: PropTypes.number,
 }
 
 export default NotificationBell

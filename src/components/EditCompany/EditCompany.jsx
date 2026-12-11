@@ -5,6 +5,32 @@ import { IoClose } from 'react-icons/io5'
 import { toast } from 'react-hot-toast'
 import EmailConfiguration from '../EmailConfiguration/EmailConfiguration'
 import PayoutFieldHelp from '../PayoutFieldHelp/PayoutFieldHelp'
+import { ChangeReasonFields, ConfirmChangesModal } from '../ChangeAudit/ChangeAudit'
+import {
+  apiErrorMessage,
+  describeChanges,
+  reasonError,
+  todayInIndia,
+} from '../ChangeAudit/changeAuditHelpers'
+
+// Company fields shown in the confirmation (old -> new).
+const COMPANY_CHANGE_FIELDS = [
+  ['name', 'Name'],
+  ['address', 'Address'],
+  ['contactNumber', 'Contact number'],
+  ['gstNumber', 'GST number'],
+  ['panNumber', 'PAN number'],
+  ['remarks', 'Remarks'],
+  ['showPrice', 'Show price'],
+  ['maskInfo', 'Mask info'],
+  ['aadharVerificationRequired', 'Aadhaar verification'],
+]
+const SETTINGS_CHANGE_FIELDS = [
+  ['emailConfiguration', 'Email notifications'],
+  ['buybackPayoutSettings', 'Customer payout settings'],
+  ['storePaymentSettings', 'Store payment settings'],
+]
+const asText = (value) => (value === undefined ? '' : JSON.stringify(value))
 
 const LoadingSpinner = ({ isLoading }) => {
   if (!isLoading) {
@@ -382,7 +408,8 @@ const buildCompanyFormData = (formValues, canConfigurePayout) => {
 
 const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
   const profile = JSON.parse(sessionStorage.getItem('profile') || '{}')
-  const canConfigurePayout = profile?.role === 'Super Admin'
+  // Sub Admin: only their assigned companies reach this screen.
+  const canConfigurePayout = ['Super Admin', 'Sub Admin'].includes(profile?.role)
   const [isTableLoading, setIsTableLoading] = useState(false);
   const [formValues, setFormValues] = useState({
     ...companyData,
@@ -405,6 +432,8 @@ const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
   const [effectiveFrom, setEffectiveFrom] = useState('')
   const [pricingNotes, setPricingNotes] = useState('')
   const [showDisableConfirm, setShowDisableConfirm] = useState(false)
+  const [reason, setReason] = useState('')
+  const [pendingChanges, setPendingChanges] = useState(null)
 
   useEffect(() => {
     const fetchPricingConfig = async () => {
@@ -469,15 +498,47 @@ const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
     setSlabs(slabs.filter((_, i) => i !== index))
   }
 
-  const handleSubmit = async (event) => {
+  // Step 1: check the reason and show what will change.
+  const handleSubmit = (event) => {
     event.preventDefault()
     if (!validatePricing(dynamicPricingEnabled, slabs, effectiveFrom)) {
       return
     }
+    const missingReason = reasonError(reason)
+    if (missingReason) {
+      toast.error(missingReason)
+      return
+    }
+    const changes = [
+      ...describeChanges(companyData, formValues, COMPANY_CHANGE_FIELDS),
+      // Settings blocks: only that they changed (the server logs the detail).
+      ...SETTINGS_CHANGE_FIELDS.filter(
+        ([field]) => asText(companyData[field]) !== asText(formValues[field]),
+      ).map(([field, label]) => ({ field, label, from: 'previous', to: 'updated' })),
+    ]
+    if (dynamicPricingEnabled !== prevDynamicPricingEnabled) {
+      changes.push({
+        field: 'dynamicPricing',
+        label: 'Dynamic pricing',
+        from: prevDynamicPricingEnabled ? 'Enabled' : 'Disabled',
+        to: dynamicPricingEnabled ? 'Enabled' : 'Disabled',
+      })
+    }
+    if (!changes.length) {
+      changes.push({ field: 'other', label: 'Pricing / documents', from: '—', to: 'updated' })
+    }
+    setPendingChanges(changes)
+  }
+
+  // Step 2: confirmed, save.
+  const saveConfirmed = async () => {
+    setPendingChanges(null)
     setIsTableLoading(true)
     const token = sessionStorage.getItem('authToken')
     try {
       const formData = buildCompanyFormData(formValues, canConfigurePayout)
+      formData.append('reason', reason.trim())
+      formData.append('effectiveDate', todayInIndia())
 
       await axios.put(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/company/edit`, formData, { headers: { Authorization: token } })
       await axios.post(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/dynamic-pricing/config`, {
@@ -492,13 +553,21 @@ const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
       setEditSuccess(true)
     } catch (err) {
       setIsTableLoading(false)
-      toast.error(err.response?.data?.message || 'Failed to update company')
+      toast.error(apiErrorMessage(err, 'Failed to update company'))
     }
   }
 
   return (
     <>
       <DisableConfirmModal show={showDisableConfirm} onConfirm={confirmDisable} onCancel={() => setShowDisableConfirm(false)} />
+      <ConfirmChangesModal
+        open={Boolean(pendingChanges)}
+        title='Confirm company changes'
+        changes={pendingChanges || []}
+        reason={reason.trim()}
+        onConfirm={saveConfirmed}
+        onCancel={() => setPendingChanges(null)}
+      />
       <LoadingSpinner isLoading={isTableLoading} />
       <FormHeader onClose={() => setEditBoxOpen(false)} />
       <form onSubmit={handleSubmit} className='px-6 pb-6 flex flex-col gap-4'>
@@ -559,6 +628,8 @@ const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
           pricingNotes={pricingNotes}
           setPricingNotes={setPricingNotes}
         />
+
+        <ChangeReasonFields reason={reason} onReasonChange={setReason} />
 
         <FormActions onCancel={() => setEditBoxOpen(false)} />
       </form>

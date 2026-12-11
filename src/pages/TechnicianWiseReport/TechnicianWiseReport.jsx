@@ -11,6 +11,7 @@ import * as XLSX from 'xlsx'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { BeatLoader } from 'react-spinners'
+import DataCard, { CardField } from '../../components/DataCard/DataCard'
 
 const TechnicianWiseReport = () => {
   const [sideMenu, setsideMenu] = useState(false)
@@ -22,7 +23,8 @@ const TechnicianWiseReport = () => {
   const [fromDateDup, setFromDateDup] = useState(null)
   const [toDateDup, setToDateDup] = useState(null)
   const LoggedInUser = JSON.parse(sessionStorage.getItem('profile'))
-  const isSuperAdmin = LoggedInUser?.role === 'Super Admin'
+  // Sub Admin: same filters, limited by the backend to the assigned companies.
+  const isSuperAdmin = ['Super Admin', 'Sub Admin'].includes(LoggedInUser?.role)
 
   const getTableData = () => {
     setLoading(true)
@@ -172,20 +174,22 @@ const TechnicianWiseReport = () => {
         <AdminNavbar setsideMenu={setsideMenu} sideMenu={sideMenu} />
         <SideMenu setsideMenu={setsideMenu} sideMenu={sideMenu} />
       </div>
-      <div className='flex gap-2 items-center justify-center outline-none mt-5 w-[100%]'>
-        <div className={`${styles.search_bar_wrap} `}>
-          <input
-            onChange={(e) => setSearchValue(e.target.value)}
-            className='text-sm'
-            type='text'
-            placeholder='Search...'
-            value={searchValue}
-          />
-          <IoMdSearch
-            onClick={handleSearchClick}
-            className='cursor-pointer'
-            size={25}
-          />
+      <div className='flex flex-wrap gap-2 items-center justify-center outline-none mt-5 w-full px-2 md:px-0'>
+        <div className='w-full sm:w-[250px] md:w-[350px]'>
+          <div className={styles.search_bar_wrap} style={{ width: '100%', marginLeft: 0 }}>
+            <input
+              onChange={(e) => setSearchValue(e.target.value)}
+              className='text-sm min-w-0'
+              type='text'
+              placeholder='Search...'
+              value={searchValue}
+            />
+            <IoMdSearch
+              onClick={handleSearchClick}
+              className='cursor-pointer'
+              size={25}
+            />
+          </div>
         </div>
         <div className={`${styles.icons_box} cursor-pointer`}>
           <IoRefresh onClick={handleSearchClear} className='' size={25} />
@@ -196,27 +200,62 @@ const TechnicianWiseReport = () => {
         >
           <FaDownload /> Bulk Download
         </button>
-        <div className='[bg-[#F5F4F9]'>
+        <div className='w-full sm:w-auto'>
           <DatePicker
             selected={fromDate}
             onChange={handleFromDateChange}
             dateFormat='yyyy-MM-dd'
-            className={` mt-1 p-[6px] w-[150px] sm:w-[250px] border rounded-md`}
+            className='mt-1 p-[6px] w-full sm:w-[250px] border rounded-md'
             placeholderText='Select from date'
           />
         </div>
-        <div>
+        <div className='w-full sm:w-auto'>
           <DatePicker
             selected={toDate}
             onChange={handleToDateChange}
             dateFormat='yyyy-MM-dd'
-            className='mt-1 p-[6px] w-[150px] sm:w-[250px] border rounded-md'
+            className='mt-1 p-[6px] w-full sm:w-[250px] border rounded-md'
             placeholderText='Select to date'
           />
         </div>
       </div>
-      <div className='flex justify-center min-w-[50%] '>
-        <TechnicianWiseTable tableData={tableData} />
+
+      {/* Phones and tablets: cards */}
+      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+        {tableData?.map((item, index) => (
+          <DataCard
+            key={index}
+            title={
+              `${item.user?.firstName || ''} ${item.user?.lastName || ''}`.trim() ||
+              'Technician'
+            }
+            subtitle={reverseDate(item?.date)}
+            badges={
+              <span className='inline-block px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700 border border-gray-300'>
+                Devices: {item.totalDevice}
+              </span>
+            }
+          >
+            <CardField label='Date'>{reverseDate(item?.date)}</CardField>
+            <CardField label='Location'>{item.store?.storeName}</CardField>
+            <CardField label='Technician'>
+              {`${item.user?.firstName || ''} ${item.user?.lastName || ''}`.trim()}
+            </CardField>
+            <CardField label='Devices picked'>{item.totalDevice}</CardField>
+          </DataCard>
+        ))}
+        {!loading && tableData?.length === 0 && (
+          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+            No data found.
+          </p>
+        )}
+      </div>
+
+      {/* Laptops and desktops: table */}
+      <div className='hidden overflow-x-auto lg:block'>
+        <div className='flex justify-center min-w-[50%]'>
+          <TechnicianWiseTable tableData={tableData} />
+        </div>
       </div>
     </div>
   )

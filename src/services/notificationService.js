@@ -39,6 +39,10 @@ export const notificationTargetPath = (item) => {
       return '/store-payments'
     case 'buybackPayout':
       return '/payout-management'
+    case 'payoutLimit':
+      return '/payout-limits'
+    case 'payoutLimitRequest':
+      return '/payout-limits?tab=requests'
     default:
       return null
   }

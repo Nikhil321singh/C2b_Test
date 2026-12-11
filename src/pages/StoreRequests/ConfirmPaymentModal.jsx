@@ -33,7 +33,7 @@ const ConfirmPaymentModal = ({ item, busy, error = '', onClose, onSubmit }) => {
 
   return (
     <div className='fixed inset-0 z-[100] grid place-items-center bg-black/50 px-4'>
-      <div className='w-full max-w-md rounded-lg bg-white p-5 shadow-xl'>
+      <div className='max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:p-5'>
         <h2 className='text-xl font-semibold'>Confirm payment</h2>
         <p className='mt-1 text-sm text-gray-600'>
           Record that the store has been paid for this request. The devices then
@@ -91,7 +91,7 @@ const ConfirmPaymentModal = ({ item, busy, error = '', onClose, onSubmit }) => {
           </p>
         )}
 
-        <div className='mt-4 flex justify-end gap-2'>
+        <div className='mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
           <button
             type='button'
             disabled={busy}

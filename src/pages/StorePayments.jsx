@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import axios from 'axios'
 import { BeatLoader } from 'react-spinners'
@@ -16,6 +16,15 @@ import {
   PAGE_SIZE,
   useDebouncedValue,
 } from '../components/ListPagination/listPaging'
+import StorePaymentFilters from '../components/StorePaymentFilters/StorePaymentFilters'
+import DataCard, { CardField } from '../components/DataCard/DataCard'
+import LogisticsStatusBadge from '../components/LogisticsStatus/LogisticsStatusBadge'
+import {
+  EMPTY_STORE_PAYMENT_FILTERS,
+  storePaymentFilterParams,
+} from '../components/StorePaymentFilters/storePaymentFilterHelpers'
+import CompanyTabs from '../components/CompanyTabs/CompanyTabs'
+import { FOCUS_TAB, optionsForTab } from '../components/CompanyTabs/companyTabHelpers'
 
 const STATUS_LABELS = {
   PAYMENT_REQUESTED: 'Payment Requested',
@@ -37,6 +46,9 @@ const STATUS_FILTERS = [
 ]
 
 const BADGE = 'inline-block px-2 py-0.5 rounded-md text-xs font-medium'
+
+// The shared search box is 350px wide; on narrow phones it shrinks to fit.
+const SEARCH_BOX_STYLE = { width: '100%', maxWidth: 350, marginLeft: 0 }
 const BADGE_GREEN = 'bg-green-100 text-green-700 border border-green-300'
 const BADGE_AMBER = 'bg-amber-100 text-amber-700 border border-amber-300'
 const BADGE_RED = 'bg-red-100 text-red-700 border border-red-300'
@@ -77,17 +89,17 @@ const FilterBar = ({
   onToggleStatusDrop,
   onRefresh,
 }) => (
-  <div className='flex flex-wrap gap-2 items-center justify-center mt-5'>
-    <div className={styles.search_bar_wrap}>
+  <div className='flex flex-wrap gap-2 items-center justify-start mt-2 px-2 md:px-5'>
+    <div className={styles.search_bar_wrap} style={SEARCH_BOX_STYLE}>
       <input
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
-        className='text-sm'
+        className='text-sm min-w-0'
         placeholder='Search lot code, store or amount...'
       />
       <IoMdSearch size={25} />
     </div>
-    <div className='relative w-[250px]'>
+    <div className='relative w-full sm:w-[250px]'>
       <div className={styless.filter_button} onClick={onToggleStatusDrop}>
         <p className='truncate'>
           {STATUS_FILTERS.find((s) => s.value === status)?.label ||
@@ -139,7 +151,8 @@ const PaymentsTableHeader = () => (
       <th className='p-2 min-w-[140px] text-sm md:p-3 md:text-base'>Requested By</th>
       <th className='p-2 min-w-[170px] text-sm md:p-3 md:text-base'>Paid</th>
       <th className='p-2 min-w-[110px] text-sm md:p-3 md:text-base'>Email</th>
-      <th className='p-2 min-w-[300px] text-sm md:p-3 md:text-base'>Actions</th>
+      <th className='p-2 min-w-[150px] text-sm md:p-3 md:text-base'>Logistics Status</th>
+      <th className='p-2 min-w-[220px] text-sm md:p-3 md:text-base'>Actions</th>
     </tr>
   </thead>
 )
@@ -223,7 +236,8 @@ EmailCell.propTypes = {
   item: PropTypes.object.isRequired,
 }
 
-const ActionsCell = ({
+// The buttons a row may show; used by the table cell and the phone card.
+const ActionButtons = ({
   item,
   busyId,
   canAccountAction,
@@ -232,12 +246,13 @@ const ActionsCell = ({
   onFlag,
   onUnflag,
   onMarkPaid,
+  inCard,
 }) => {
   const buttons = [
     <button
       key='view'
       onClick={() => onView(item)}
-      className='border border-primary text-primary px-2 py-1 text-xs font-medium rounded-md'
+      className='border border-primary bg-white text-primary px-2 py-1 text-xs font-medium rounded-md'
     >
       View
     </button>,
@@ -249,7 +264,7 @@ const ActionsCell = ({
         key='flag'
         disabled={busyId === item._id}
         onClick={() => onFlag(item)}
-        className='border border-amber-600 text-amber-700 px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
+        className='border border-amber-600 bg-white text-amber-700 px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
       >
         Flag
       </button>
@@ -262,7 +277,7 @@ const ActionsCell = ({
         key='unflag'
         disabled={busyId === item._id}
         onClick={() => onUnflag(item)}
-        className='border border-primary text-primary px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
+        className='border border-primary bg-white text-primary px-2 py-1 text-xs font-medium rounded-md disabled:opacity-50'
       >
         Unflag
       </button>
@@ -283,13 +298,38 @@ const ActionsCell = ({
   }
 
   return (
-    <td className='p-2 text-sm text-center md:p-3 md:text-base'>
-      <div className='flex justify-center gap-1.5 whitespace-nowrap'>
-        {buttons}
-      </div>
-    </td>
+    <div
+      className={
+        inCard
+          ? 'flex flex-wrap gap-2 [&>button]:min-h-[36px] [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:text-sm'
+          : 'flex justify-center gap-1.5 whitespace-nowrap'
+      }
+    >
+      {buttons}
+    </div>
   )
 }
+
+ActionButtons.propTypes = {
+  item: PropTypes.object.isRequired,
+  busyId: PropTypes.string.isRequired,
+  canAccountAction: PropTypes.bool.isRequired,
+  canMarkPaid: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onFlag: PropTypes.func.isRequired,
+  onUnflag: PropTypes.func.isRequired,
+  onMarkPaid: PropTypes.func.isRequired,
+  inCard: PropTypes.bool,
+}
+
+ActionButtons.defaultProps = { inCard: false }
+
+// Scrolls with the rest of the row, like every other column.
+const ActionsCell = (props) => (
+  <td className='p-2 text-sm text-center md:p-3 md:text-base'>
+    <ActionButtons {...props} />
+  </td>
+)
 
 ActionsCell.propTypes = {
   item: PropTypes.object.isRequired,
@@ -302,6 +342,8 @@ ActionsCell.propTypes = {
   onMarkPaid: PropTypes.func.isRequired,
 }
 
+const rowBackground = (index) => (index % 2 === 0 ? 'bg-gray-200' : 'bg-white')
+
 const PaymentsRow = ({
   item,
   index,
@@ -313,7 +355,7 @@ const PaymentsRow = ({
   onUnflag,
   onMarkPaid,
 }) => (
-  <tr className={index % 2 === 0 ? 'bg-gray-200' : ''}>
+  <tr className={rowBackground(index)}>
     <td className='p-2 text-sm text-left md:p-3 md:text-base'>
       <p className='font-medium whitespace-nowrap'>{item.uniqueCode}</p>
       {item.requestedAt && (
@@ -342,6 +384,9 @@ const PaymentsRow = ({
     </td>
     <PaidCell item={item} />
     <EmailCell item={item} />
+    <td className='p-2 text-sm text-center md:p-3 md:text-base'>
+      <LogisticsStatusBadge status={item.logisticsStatus} summary={item.logisticsSummary} />
+    </td>
     <ActionsCell
       item={item}
       busyId={busyId}
@@ -367,23 +412,106 @@ PaymentsRow.propTypes = {
   onMarkPaid: PropTypes.func.isRequired,
 }
 
+// Phones and tablets: one card per request instead of the wide table.
+const PaymentCard = ({ item, ...actionProps }) => (
+  <DataCard
+    title={item.uniqueCode}
+    subtitle={item.requestedAt ? new Date(item.requestedAt).toLocaleString('en-IN') : null}
+    amount={`₹${Number(item.totalAmount || 0).toFixed(2)}`}
+    badges={
+      <>
+        <span
+          className={`${BADGE} ${
+            PAYMENT_STATUS_BADGES[item.paymentStatus] || BADGE_GRAY
+          }`}
+        >
+          {STATUS_LABELS[item.paymentStatus] || item.paymentStatus}
+        </span>
+        <span
+          className={`${BADGE} ${
+            EMAIL_BADGES[item.notification?.state] || BADGE_GRAY
+          }`}
+        >
+          Email: {item.notification?.state || 'NOT SENT'}
+        </span>
+      </>
+    }
+    note={
+      item.flag?.reason ? (
+        <p className='text-xs text-red-600'>{item.flag.reason}</p>
+      ) : null
+    }
+    actions={<ActionButtons item={item} {...actionProps} inCard />}
+  >
+    <CardField label='Store'>{item.storeId?.storeName}</CardField>
+    <CardField label='Devices'>{String(item.totalDevice ?? '')}</CardField>
+    <CardField label='Mode'>
+      {MODE_LABELS[item.paymentMode] || item.paymentMode}
+    </CardField>
+    <CardField label='Requested by'>{personName(item.userId)}</CardField>
+    <CardField label='Logistics status' wide>
+      <LogisticsStatusBadge status={item.logisticsStatus} summary={item.logisticsSummary} />
+    </CardField>
+    {item.paymentStatus === 'PAYMENT_DONE' && (
+      <>
+        <CardField label='Paid on'>
+          {item.paidAt ? new Date(item.paidAt).toLocaleString('en-IN') : ''}
+        </CardField>
+        <CardField label='Paid by'>{personName(item.paidBy)}</CardField>
+        <CardField label='Reference' wide>
+          <span className='break-words'>{item.paymentReference}</span>
+        </CardField>
+        {isUrl(item.paymentReceipt) && (
+          <CardField label='Receipt'>
+            <a
+              href={item.paymentReceipt}
+              target='_blank'
+              rel='noreferrer'
+              className='text-primary underline'
+            >
+              View receipt
+            </a>
+          </CardField>
+        )}
+      </>
+    )}
+  </DataCard>
+)
+
+PaymentCard.propTypes = {
+  item: PropTypes.object.isRequired,
+  busyId: PropTypes.string.isRequired,
+  canAccountAction: PropTypes.bool.isRequired,
+  canMarkPaid: PropTypes.func.isRequired,
+  onView: PropTypes.func.isRequired,
+  onFlag: PropTypes.func.isRequired,
+  onUnflag: PropTypes.func.isRequired,
+  onMarkPaid: PropTypes.func.isRequired,
+}
+
 const PaymentDetailModal = ({ selected, onClose }) => {
   if (!selected) {
     return null
   }
   return (
     <div className='fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4'>
-      <div className='bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6'>
-        <div className='flex justify-between mb-4'>
-          <div>
-            <h2 className='text-xl font-semibold'>{selected.uniqueCode}</h2>
+      <div className='bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-4 sm:p-6'>
+        <div className='flex justify-between gap-3 mb-4'>
+          <div className='min-w-0'>
+            <h2 className='break-words text-lg font-semibold sm:text-xl'>{selected.uniqueCode}</h2>
             <p className='text-sm text-gray-500'>
               Read-only request and audit detail
             </p>
           </div>
-          <button onClick={onClose}>Close</button>
+          <button
+            type='button'
+            onClick={onClose}
+            className='shrink-0 self-start rounded-md border px-3 py-1 text-sm'
+          >
+            Close
+          </button>
         </div>
-        <div className='grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-5'>
+        <div className='grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-5'>
           <p>Store: {selected.storeId?.storeName || '-'}</p>
           <p>Devices: {selected.totalDevice}</p>
           <p>Amount: ₹{Number(selected.totalAmount).toFixed(2)}</p>
@@ -397,7 +525,7 @@ const PaymentDetailModal = ({ selected, onClose }) => {
               className='border rounded-lg p-3 text-sm'
             >
               <p className='font-medium'>{entry.action}</p>
-              <p className='text-gray-500'>
+              <p className='break-words text-gray-500'>
                 {entry.timestamp
                   ? new Date(entry.timestamp).toLocaleString('en-IN')
                   : '-'}
@@ -433,6 +561,23 @@ const StorePayments = () => {
   const limit = PAGE_SIZE
   const [total, setTotal] = useState(0)
   const debouncedSearch = useDebouncedValue(search.trim())
+  const [filters, setFilters] = useState(EMPTY_STORE_PAYMENT_FILTERS)
+  const [filterOptions, setFilterOptions] = useState({})
+  // The list waits for the options, so the first load already uses the tab.
+  const [optionsReady, setOptionsReady] = useState(false)
+  const filterParams = useMemo(() => storePaymentFilterParams(filters), [filters])
+  // Company tab (focus company / other companies) for multi-company users.
+  const [companyTab, setCompanyTab] = useState(FOCUS_TAB)
+  const focusCompany = filterOptions.focusCompany
+  const showCompanyTabs = Boolean(filterOptions.canFilterCompany && focusCompany?.id)
+  const tabOptions = useMemo(
+    () => (showCompanyTabs ? optionsForTab(filterOptions, companyTab, focusCompany.id) : filterOptions),
+    [filterOptions, showCompanyTabs, companyTab, focusCompany]
+  )
+  const changeCompanyTab = (tab) => {
+    setCompanyTab(tab)
+    setFilters((current) => ({ ...current, companyId: '', storeId: '', region: '' }))
+  }
   // Only the newest list request may update the table.
   const latestRequest = useRef(0)
   const token = sessionStorage.getItem('authToken')
@@ -455,6 +600,8 @@ const StorePayments = () => {
             limit,
             ...(status ? { status } : {}),
             ...(debouncedSearch ? { search: debouncedSearch } : {}),
+            ...filterParams,
+            ...(showCompanyTabs ? { tab: companyTab } : {}),
           },
         }
       )
@@ -484,16 +631,58 @@ const StorePayments = () => {
         setLoading(false)
       }
     }
-  }, [status, token, page, limit, debouncedSearch])
+  }, [status, token, page, limit, debouncedSearch, filterParams, showCompanyTabs, companyTab])
 
-  // A new search starts again from the first page.
+  // A new search or filter starts again from the first page.
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch])
+  }, [debouncedSearch, filterParams, companyTab])
+
+  // Dropdown choices: stores (with region and company) and, for Super Admin
+  // and Accounts User, companies. Only those the user may see are returned.
+  useEffect(() => {
+    let active = true
+    axios
+      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments`, {
+        headers: { Authorization: token },
+        params: { page: 0, limit: 1, withStores: 'true' },
+      })
+      .then((response) => {
+        const data = response.data?.data || {}
+        if (active) {
+          setFilterOptions({
+            stores: (data.stores || []).map((store) => ({
+              ...store,
+              _id: String(store._id),
+              companyId: store.companyId ? String(store.companyId) : '',
+            })),
+            companies: (data.companies || []).map((company) => ({
+              ...company,
+              _id: String(company._id),
+            })),
+            canFilterCompany: Boolean(data.canFilterCompany),
+            focusCompany: data.focusCompany,
+          })
+        }
+      })
+      .catch(() => {
+        // Payment mode and date filters still work without the lists.
+      })
+      .finally(() => {
+        if (active) {
+          setOptionsReady(true)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   useEffect(() => {
-    load()
-  }, [load])
+    if (optionsReady) {
+      load()
+    }
+  }, [load, optionsReady])
 
   const perform = async (item, action, body = {}) => {
     if (busyId) {
@@ -567,8 +756,10 @@ const StorePayments = () => {
     }
   }
 
+  // Sub Admin: Super Admin's actions; the list holds only their companies.
   const canMarkPaid = (item) =>
     profile.role === USER_ROLES.SUPER_ADMIN ||
+    profile.role === USER_ROLES.SUB_ADMIN ||
     (profile.role === USER_ROLES.ACCOUNTS_USER &&
       item.paymentMode === 'COMPANY_ACCOUNTS') ||
     (profile.role === USER_ROLES.MANAGER &&
@@ -576,7 +767,8 @@ const StorePayments = () => {
 
   const canAccountAction =
     profile.role === USER_ROLES.ACCOUNTS_USER ||
-    profile.role === USER_ROLES.SUPER_ADMIN
+    profile.role === USER_ROLES.SUPER_ADMIN ||
+    profile.role === USER_ROLES.SUB_ADMIN
 
   return (
     <div>
@@ -585,12 +777,16 @@ const StorePayments = () => {
       <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
 
-      <div className='pt-1 pb-2 px-4 md:pt-2 md:px-8'>
-        <h1 className='text-3xl font-semibold'>Store Payments</h1>
+      <div className='pt-1 pb-2 px-2 md:pt-2 md:px-5'>
+        <h1 className='text-2xl font-semibold sm:text-3xl'>Store Payments</h1>
         <p className='text-gray-600'>
           Accounts queue and payment confirmation.
         </p>
       </div>
+
+      {showCompanyTabs && (
+        <CompanyTabs focusName={focusCompany.name} value={companyTab} onChange={changeCompanyTab} />
+      )}
 
       <FilterBar
         search={search}
@@ -606,6 +802,13 @@ const StorePayments = () => {
         onRefresh={load}
       />
 
+      <StorePaymentFilters
+        filters={filters}
+        options={tabOptions}
+        onChange={setFilters}
+        onClear={() => setFilters(EMPTY_STORE_PAYMENT_FILTERS)}
+      />
+
       {error && <p className='m-4 text-red-600'>{error}</p>}
       {message && <p className='m-4 text-green-700'>{message}</p>}
       {items.some((item) => item.notification?.state === 'FAILED') && (
@@ -616,8 +819,31 @@ const StorePayments = () => {
         </div>
       )}
 
-      <div className='m-2 overflow-x-auto md:m-5'>
-        <table className='w-full border border-primary'>
+      {/* Phones and tablets: cards */}
+      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+        {items.map((item) => (
+          <PaymentCard
+            key={item._id}
+            item={item}
+            busyId={busyId}
+            canAccountAction={canAccountAction}
+            canMarkPaid={canMarkPaid}
+            onView={view}
+            onFlag={flag}
+            onUnflag={unflag}
+            onMarkPaid={markPaid}
+          />
+        ))}
+        {!loading && items.length === 0 && (
+          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+            No store payment requests found.
+          </p>
+        )}
+      </div>
+
+      {/* Laptops and desktops: table */}
+      <div className='m-2 hidden overflow-x-auto rounded-md border border-gray-300 md:m-5 lg:block'>
+        <table className='w-full'>
           <PaymentsTableHeader />
           <tbody>
             {items.map((item, index) => (
@@ -636,7 +862,7 @@ const StorePayments = () => {
             ))}
             {!loading && items.length === 0 && (
               <tr>
-                <td colSpan='10' className='p-8 text-center text-gray-500'>
+                <td colSpan='11' className='p-8 text-center text-gray-500'>
                   No store payment requests found.
                 </td>
               </tr>
