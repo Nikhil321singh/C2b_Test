@@ -34,6 +34,8 @@ const initialFormData = (userData) => {
   initialData.companyId = idOf(initialData.companyId);
   initialData.assignedCompanies = (initialData.assignedCompanies || []).map(idOf);
   initialData.grestMember = Boolean(initialData.grestMember);
+  // Every user is active unless turned off (older users have no status).
+  initialData.status = initialData.status !== false;
   return initialData;
 };
 
@@ -117,6 +119,48 @@ const getSelectedStoresDisplay = (formData, storeData) => {
   }
   return `${selectedCount} stores selected`;
 };
+
+// Active / Inactive switch. An inactive user cannot log in until made
+// active again.
+const AccountStatusField = ({ active, onChange }) => (
+  <div className="flex w-full flex-col gap-2 sm:w-[70%]">
+    <span className="font-medium text-base sm:text-xl">Account status</span>
+    <div
+      role="radiogroup"
+      aria-label="Account status"
+      className="grid w-full grid-cols-2 gap-1 rounded-lg border-2 p-1 sm:inline-flex sm:w-auto sm:self-start"
+    >
+      {[
+        [true, "Active"],
+        [false, "Inactive"],
+      ].map(([value, label]) => {
+        const selected = active === value;
+        const tone = value
+          ? "bg-green-600 text-white"
+          : "bg-red-600 text-white";
+        return (
+          <button
+            key={label}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(value)}
+            className={`rounded-md px-6 py-2 text-sm font-medium transition-colors ${
+              selected ? tone : "text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+    <p className="text-xs text-gray-500 sm:text-sm">
+      {active
+        ? "The user can log in and use the app."
+        : "The user is signed out and cannot log in until made active again."}
+    </p>
+  </div>
+);
 
 const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
   const token = sessionStorage.getItem("authToken");
@@ -265,6 +309,7 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
       phoneNumber: formData.phoneNumber,
       companyId: finalCompanyId,
       grestMember: formData.grestMember,
+      status: formData.status !== false,
       role: formData.role,
       city: formData.city,
       address: formData.address,
@@ -307,6 +352,7 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
       ["assignedStores", "Assigned stores", (ids) => (ids || []).map(storeName)],
       ["assignedCompanies", "Sub Admin companies", (ids) => (ids || []).map(companyName)],
       ["grestMember", "GREST member"],
+      ["status", "Account status", (value) => (value === false ? "Inactive" : "Active")],
       ["city", "City"],
       ["address", "Address"],
     ]);
@@ -324,7 +370,7 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
   const pendingEndsSession = Boolean(
     pending &&
       pending.changes.some((change) =>
-        [...MOVE_FIELDS, "role", "assignedCompanies"].includes(change.field)
+        [...MOVE_FIELDS, "role", "assignedCompanies", "status"].includes(change.field)
       )
   );
 
@@ -751,6 +797,10 @@ const RegisterUserEditSub = ({
             setFormData={setFormData}
           />
         )}
+        <AccountStatusField
+          active={formData.status !== false}
+          onChange={(active) => setFormData((prev) => ({ ...prev, status: active }))}
+        />
         <label className="flex flex-col w-full sm:w-[70%] gap-2">
           <span className="font-medium text-base sm:text-xl">City</span>
           <input

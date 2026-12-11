@@ -507,6 +507,18 @@ const getStores = (val) => {
   return []
 }
 
+// Active unless turned off (older users have no status).
+const StatusBadge = ({ val }) =>
+  val?.status === false ? (
+    <span className='inline-block whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700'>
+      Inactive
+    </span>
+  ) : (
+    <span className='inline-block whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700'>
+      Active
+    </span>
+  )
+
 const UserRow = ({ val, index, store, stores, sIdx, editHandler, deleteConfHandler }) => {
   const rowBg = index % 2 === 0 ? 'bg-gray-200' : ''
   return (
@@ -525,6 +537,7 @@ const UserRow = ({ val, index, store, stores, sIdx, editHandler, deleteConfHandl
           <td rowSpan={stores.length} className='p-2 min-w-[200px] text-sm text-center md:p-3 md:text-base align-middle'>{val?.companyData?.name || 'N/A'}</td>
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{val?.companyData?.companyCode || 'N/A'}</td>
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{val?.role}</td>
+          <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'><StatusBadge val={val} /></td>
         </>
       )}
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{store.storeName || 'N/A'}</td>
@@ -550,6 +563,7 @@ const NoStoreRow = ({ val, index, editHandler, deleteConfHandler }) => {
       <td className='p-2 min-w-[200px] text-sm text-center md:p-3 md:text-base'>{val?.companyData?.name || 'N/A'}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.companyData?.companyCode || 'N/A'}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.role}</td>
+      <td className='p-2 text-sm text-center md:p-3 md:text-base'><StatusBadge val={val} /></td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
@@ -564,7 +578,12 @@ const RegisterUserCard = ({ val, stores, editHandler, deleteConfHandler }) => {
     <DataCard
       title={fullName || 'Unnamed user'}
       subtitle={val?.email}
-      badges={<span className={ROLE_BADGE}>{val?.role || '-'}</span>}
+      badges={
+        <>
+          <span className={ROLE_BADGE}>{val?.role || '-'}</span>
+          <StatusBadge val={val} />
+        </>
+      }
       actions={
         <div className='flex flex-wrap gap-2 [&>button]:min-h-[36px] [&>button]:flex-1 [&>button]:whitespace-nowrap'>
           <button
@@ -649,6 +668,7 @@ const RegisterUserTable = ({ data, editHandler, deleteConfHandler }) => {
                 Company Code
               </th>
               <th className='p-2 text-sm md:p-3 md:text-base'>Role</th>
+              <th className='p-2 text-sm md:p-3 md:text-base'>Status</th>
               <th className='p-2 text-sm md:p-3 md:text-base'>Store Name</th>
               <th className='p-2 text-sm md:p-3 md:text-base'>Region</th>
               <th className='p-2 text-sm md:p-3 md:text-base'>Address</th>

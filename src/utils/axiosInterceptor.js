@@ -75,6 +75,15 @@ const handleResponseError = (error) => {
   if (error.response) {
     const { status, data } = error.response
 
+    // Inactive account on the login screen: the login page shows the
+    // message itself, so no extra toast and the original error is kept.
+    if (
+      data?.code === 'ACCOUNT_INACTIVE' &&
+      String(error.config?.url || '').includes('/api/users/login')
+    ) {
+      return Promise.reject(error)
+    }
+
     // 401 Unauthorized
     if (status === 401) {
       const message = data?.message || 'Session expired. Please login again.'
