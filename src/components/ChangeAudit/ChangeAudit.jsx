@@ -80,9 +80,11 @@ export const ConfirmChangesModal = ({ open, title, changes, reason, warning, onC
               ))}
             </tbody>
           </table>
-          <p className='text-sm text-gray-700'>
-            <span className='font-medium'>Reason:</span> {reason}
-          </p>
+          {reason && (
+            <p className='text-sm text-gray-700'>
+              <span className='font-medium'>Reason:</span> {reason}
+            </p>
+          )}
         </div>
         <div className='px-6 py-4 border-t border-gray-100 flex justify-end gap-3'>
           <button
@@ -116,7 +118,8 @@ ConfirmChangesModal.propTypes = {
       to: PropTypes.string.isRequired,
     }),
   ).isRequired,
-  reason: PropTypes.string.isRequired,
+  // Left out for edits that need no reason (store configuration).
+  reason: PropTypes.string,
   warning: PropTypes.string,
   onConfirm: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

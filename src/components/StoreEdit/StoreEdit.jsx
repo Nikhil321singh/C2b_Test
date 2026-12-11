@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react'
 import { BeatLoader } from 'react-spinners'
 import axios from 'axios'
 import { IoClose } from 'react-icons/io5'
-import { ChangeReasonFields, ConfirmChangesModal } from '../ChangeAudit/ChangeAudit'
+import { ConfirmChangesModal } from '../ChangeAudit/ChangeAudit'
+import PayoutLimitSettings from '../PayoutLimit/PayoutLimitSettings'
+import { describeLimitChanges, draftError, draftToBody, toDraft } from '../PayoutLimit/payoutLimitHelpers'
 import {
   apiErrorMessage,
   describeChanges,
-  reasonError,
   todayInIndia,
 } from '../ChangeAudit/changeAuditHelpers'
 
@@ -213,10 +214,16 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
   })
   const [response, setResponse] = useState('')
   const [companies, setCompanies] = useState([])
-  const [reason, setReason] = useState('')
   const [pending, setPending] = useState(null)
   // Payout settings as first shown (defaults filled in), to spot a real change.
   const [initialPayout] = useState(() => JSON.stringify(formData.payoutSettings))
+  // HSBC payout limit (separate settings; Super Admin edits them).
+  const [limitView, setLimitView] = useState(null)
+  const [limitDraft, setLimitDraft] = useState(null)
+  const onLimitLoaded = (view) => {
+    setLimitView(view)
+    setLimitDraft(toDraft(view))
+  }
   const profile = JSON.parse(sessionStorage.getItem('profile') || '{}')
   const canMoveCompany = COMPANY_MOVERS.includes(profile?.role)
 
@@ -253,18 +260,13 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
   const companyName = (id) =>
     companies.find((company) => company._id === id)?.name || id
 
-  // Step 1: check the form and reason, then show what will change.
+  // Step 1: check the form, then show what will change. Store configuration
+  // needs no reason: the change log records who changed what and when.
   const submitHandler = (event) => {
     event.preventDefault()
     if (!validateFormData(formData, setResponse, setIsTableLoaded)) {
       return
     }
-    const missingReason = reasonError(reason)
-    if (missingReason) {
-      setResponse(missingReason)
-      return
-    }
-
     const data = {
       id: formData._id,
       storeName: formData.storeName,
@@ -300,37 +302,75 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
     if (initialPayout !== JSON.stringify(formData.payoutSettings)) {
       changes.push({ field: 'payoutSettings', label: 'Customer payout settings', from: 'previous', to: 'updated' })
     }
+    const storeChangeCount = changes.length
+    if (limitView?.canSet && limitDraft) {
+      const limitChanges = describeLimitChanges(toDraft(limitView), limitDraft)
+      if (limitChanges.length) {
+        const limitProblem = draftError(limitDraft)
+        if (limitProblem) {
+          setResponse(limitProblem)
+          return
+        }
+        changes.push(...limitChanges)
+      }
+    }
     if (!changes.length) {
       setResponse('No changes to save')
       return
     }
     setResponse('')
-    setPending({ data, changes })
+    setPending({ data, changes, storeChanged: storeChangeCount > 0 })
   }
 
   const pendingIsMove = Boolean(pending?.changes.some((change) => change.field === 'companyId'))
 
   // Step 2: confirmed, save.
-  const saveConfirmed = () => {
-    const { data } = pending
+  const saveConfirmed = async () => {
+    const { data, changes, storeChanged } = pending
+    const limitChanged = changes.some((change) => change.field.startsWith('payoutLimit.'))
     setPending(null)
     setIsTableLoaded(true)
     const token = sessionStorage.getItem('authToken')
-    axios
-      .put(
-        `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store/edit`,
-        { ...data, reason: reason.trim(), effectiveDate: todayInIndia(), confirmed: true },
-        { headers: { Authorization: token, 'Content-Type': 'application/json' } }
-      )
-      .then((response1) => {
+    const meta = { effectiveDate: todayInIndia() }
+    let message = ''
+    try {
+      if (storeChanged) {
+        const response1 = await axios.put(
+          `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store/edit`,
+          { ...data, ...meta, confirmed: true },
+          { headers: { Authorization: token, 'Content-Type': 'application/json' } }
+        )
+        message = response1.data.message || response1.data.msg
+      }
+    } catch (error) {
+      setIsTableLoaded(false)
+      setResponse(apiErrorMessage(error, 'Failed to update data'))
+      return
+    }
+    if (limitChanged) {
+      try {
+        // Only the limit is sent, so the store's payout settings stay as they are.
+        const limitResponse = await axios.put(
+          `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/stores/${storeData._id}`,
+          { payoutLimit: draftToBody(limitDraft), ...meta },
+          { headers: { Authorization: token, 'Content-Type': 'application/json' } }
+        )
+        const savedLimit = limitResponse.data?.data?.payoutLimit
+        if (savedLimit) {
+          onLimitLoaded(savedLimit)
+        }
+        message = [message, 'Payout limit saved'].filter(Boolean).join('. ')
+      } catch (error) {
         setIsTableLoaded(false)
-        setResponse(response1.data.message || response1.data.msg)
-        setEditSuccess(true)
-      })
-      .catch((error) => {
-        setIsTableLoaded(false)
-        setResponse(apiErrorMessage(error, 'Failed to update data'))
-      })
+        setResponse(
+          `${storeChanged ? 'Store details saved, but the payout limit was not: ' : ''}${apiErrorMessage(error, 'Failed to save the payout limit')}`
+        )
+        return
+      }
+    }
+    setIsTableLoaded(false)
+    setResponse(message)
+    setEditSuccess(true)
   }
 
   return (
@@ -339,7 +379,6 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
         open={Boolean(pending)}
         title={pendingIsMove ? 'Confirm moving this store' : 'Confirm store changes'}
         changes={pending ? pending.changes : []}
-        reason={reason.trim()}
         warning={
           pendingIsMove
             ? 'The store moves to the new company. This is allowed only for a store with no users or leads.'
@@ -414,10 +453,11 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
               }
             />
 
-            <ChangeReasonFields
-              reason={reason}
-              onReasonChange={setReason}
-              className='w-full md:w-[70%]'
+            <PayoutLimitSettings
+              storeId={storeData?._id}
+              draft={limitDraft}
+              onDraftChange={setLimitDraft}
+              onLoaded={onLimitLoaded}
             />
 
             <div className='mt-8 flex flex-row flex-wrap items-center gap-4'>

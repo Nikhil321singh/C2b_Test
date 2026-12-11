@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminNavbar from '../components/Admin_Navbar'
 import SideMenu from '../components/SideMenu'
+import SellerHeader from '../components/SellerHeader/SellerHeader'
+import { isSaleUser } from '../components/SellerHeader/isSaleUser'
 import {
   fetchNotifications,
   markAllNotificationsRead,
@@ -78,8 +80,15 @@ const Notifications = () => {
 
   return (
     <div className='min-h-screen bg-[#F5F4F9]'>
-      <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
-      <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
+      {isSaleUser() ? (
+        // Sale users get the same header as their other screens.
+        <SellerHeader />
+      ) : (
+        <>
+          <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
+          <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
+        </>
+      )}
       <main className='p-4 md:p-8'>
         <div className='flex flex-wrap justify-between items-end gap-4 mb-6'>
           <div>

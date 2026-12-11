@@ -63,6 +63,7 @@ const useNavigationHandlers = (setsideMenu, sideMenu, profile) => {
     handleDynamicPricing: createNavigationHandler('/dynamic-pricing'),
     handlePayoutManagement: createNavigationHandler('/payout-management'),
     handleStorePayments: createNavigationHandler('/store-payments'),
+    handlePayoutLimits: createNavigationHandler('/payout-limits'),
     handleLogout,
   }
 }
@@ -141,6 +142,7 @@ const AdminManagerMenu = ({
   adminDashboard,
   handlePayoutManagement,
   handleStorePayments,
+  handlePayoutLimits,
   handleLogout,
 }) => (
   <MenuPanel sideMenu={sideMenu}>
@@ -154,6 +156,7 @@ const AdminManagerMenu = ({
     <MenuItem onClick={adminDashboard}>Admin Dashboard</MenuItem>
     <MenuItem onClick={handlePayoutManagement}>Customer Payouts</MenuItem>
     <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
+    <MenuItem onClick={handlePayoutLimits}>Payout Limits</MenuItem>
     <MenuItem onClick={handleLogout}>Logout</MenuItem>
   </MenuPanel>
 )
@@ -201,6 +204,7 @@ const StoreAdminMenu = ({
   handleHome,
   handlpickup,
   handleStorePayments,
+  handlePayoutLimits,
   handleProfile,
   handleLogout,
 }) => (
@@ -208,6 +212,7 @@ const StoreAdminMenu = ({
     <MenuItem onClick={handleHome}>Home</MenuItem>
     <MenuItem onClick={handlpickup}>Pickup & Cancel Device</MenuItem>
     <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
+    <MenuItem onClick={handlePayoutLimits}>Payout Limits</MenuItem>
     <MenuItem onClick={handleProfile}>Profile</MenuItem>
     <MenuItem onClick={handleLogout}>Logout</MenuItem>
   </MenuPanel>
@@ -235,6 +240,7 @@ const SuperAdminProfile = ({
   handleDynamicPricing,
   handlePayoutManagement,
   handleStorePayments,
+  handlePayoutLimits,
 }) => {
   const isCompanyAdmin = profile.role === USER_ROLES.COMPANY_ADMIN
   const isSuperAdmin = profile.role === USER_ROLES.SUPER_ADMIN
@@ -253,6 +259,7 @@ const SuperAdminProfile = ({
       <MenuItem onClick={handleStoreReport}>Store Report</MenuItem>
       <MenuItem onClick={handlePayoutManagement}>Customer Payouts</MenuItem>
       <MenuItem onClick={handleStorePayments}>Store Payments</MenuItem>
+      <MenuItem onClick={handlePayoutLimits}>Payout Limits</MenuItem>
       <MenuItem onClick={handleQuoteTracking}>Quote Tracking</MenuItem>
       {showsGlobalSettings && <MenuItem onClick={handleCouponManagement}>Coupon Management</MenuItem>}
       <MenuItem onClick={handleTable}>Customer Table</MenuItem>

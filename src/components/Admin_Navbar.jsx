@@ -64,7 +64,9 @@ function AdminNavbar({ setsideMenu, sideMenu }) {
 
         {/* Admin Section with Logout */}
         <div className='flex items-center right relative'>
-          <NotificationBell />
+          <div className='mr-3'>
+            <NotificationBell />
+          </div>
           <div
             className='flex items-center admin w-[200px] cursor-pointer relative'
             onClick={() => setShowLogout(!showLogout)}

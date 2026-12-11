@@ -8,6 +8,16 @@ import { useNavigate } from "react-router-dom";
 import { IoIosCheckmarkCircle, IoIosCloseCircle } from "react-icons/io";
 import PropTypes from "prop-types";
 import PayoutFieldHelp from "../../components/PayoutFieldHelp/PayoutFieldHelp";
+import toast from "react-hot-toast";
+import PayoutLimitSettings from "../../components/PayoutLimit/PayoutLimitSettings";
+import {
+  NEW_STORE_LIMIT_VIEW,
+  describeLimitChanges,
+  draftError,
+  draftToBody,
+  toDraft,
+} from "../../components/PayoutLimit/payoutLimitHelpers";
+import { todayInIndia } from "../../components/ChangeAudit/changeAuditHelpers";
 
 const succTextColor = "text-green-500";
 const failTextColor = "text-primary";
@@ -39,6 +49,8 @@ const StoreListing = () => {
   const [sucBox, setSucBox] = useState(false);
   const [failBox, setFailBox] = useState(false);
   const [companies, setCompanies] = useState([]);
+  // HSBC payout limit for the new store (Super Admin only; optional).
+  const [limitDraft, setLimitDraft] = useState(null);
 
   // Fetch companies on mount
   useEffect(() => {
@@ -77,6 +89,19 @@ const StoreListing = () => {
       return;
     }
 
+    // Save the limit only when Super Admin filled something in.
+    const limitToSave =
+      Boolean(limitDraft) &&
+      describeLimitChanges(toDraft(NEW_STORE_LIMIT_VIEW), limitDraft).length > 0;
+    if (limitToSave) {
+      const limitProblem = draftError(limitDraft);
+      if (limitProblem) {
+        setErrMsg(limitProblem);
+        setFailBox(true);
+        return;
+      }
+    }
+
     setIsTableLoaded(true);
     const data = {
       storeName: formData.storeName,
@@ -109,7 +134,25 @@ const StoreListing = () => {
     };
     axios
       .request(config)
-      .then((response) => {
+      .then(async (response) => {
+        const newStoreId = response.data?.result?._id;
+        if (limitToSave && newStoreId) {
+          try {
+            await axios.put(
+              `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/stores/${newStoreId}`,
+              { payoutLimit: draftToBody(limitDraft), effectiveDate: todayInIndia() },
+              { headers: { Authorization: token, "Content-Type": "application/json" } }
+            );
+          } catch (limitError) {
+            // The store exists; the limit can be set again from Edit.
+            toast.error(
+              `Store added, but the payout limit was not saved: ${
+                limitError.response?.data?.message || "please try again"
+              }. Set it from Store Listing → Edit.`,
+              { duration: 8000 }
+            );
+          }
+        }
         setErrMsg("Successfully added new store");
         setSucBox(true);
         setIsTableLoaded(false);
@@ -195,6 +238,8 @@ const StoreListing = () => {
             handleChange={handleChange}
             companies={companies}
             setFormData={setFormData}
+            limitDraft={limitDraft}
+            setLimitDraft={setLimitDraft}
           />
         </div>
       </div>
@@ -381,6 +426,8 @@ const StoreListingForm = ({
   handleChange,
   companies,
   setFormData,
+  limitDraft,
+  setLimitDraft,
 }) => (
   <form onSubmit={submitHandler} className="flex flex-col gap-4 px-2 sm:px-4 md:px-10">
     <CompanySelect
@@ -436,6 +483,12 @@ const StoreListingForm = ({
       required
     />
     <PayoutSettingsSection formData={formData} setFormData={setFormData} />
+    <PayoutLimitSettings
+      isNew
+      draft={limitDraft}
+      onDraftChange={setLimitDraft}
+      onLoaded={(view) => setLimitDraft(toDraft(view))}
+    />
     <div className="mt-6 md:mt-8">
       <button
         type="submit"
@@ -453,6 +506,8 @@ StoreListingForm.propTypes = {
   handleChange: PropTypes.func.isRequired,
   companies: PropTypes.array.isRequired,
   setFormData: PropTypes.func.isRequired,
+  limitDraft: PropTypes.object,
+  setLimitDraft: PropTypes.func.isRequired,
 };
 
 export default StoreListing;
