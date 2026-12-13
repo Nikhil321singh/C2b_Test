@@ -9,6 +9,7 @@ import { Chip, LoadingOverlay, RequestLimitModal } from './PayoutLimitParts'
 import LimitFilterBar, { EMPTY_FILTERS } from './LimitFilterBar'
 import LimitModal, { MODAL_BUTTON } from './LimitModal'
 import { HISTORY_LABELS, expiryText, formatInr, limitStatus } from './payoutLimitHelpers'
+import { getLimitList } from './requestListHelpers'
 
 // Same table look as Customer Payouts.
 const TH_CLASS = 'px-4 py-2 text-sm font-medium md:px-6 md:py-3 md:text-base whitespace-nowrap text-center'
@@ -109,8 +110,63 @@ const CardLine = ({ label, children }) => (
 
 CardLine.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node }
 
-const storeSubtitle = (store, extra = '') =>
-  `${store.storeName}${store.companyName ? ` · ${store.companyName}` : ''}${extra}`
+const storeSubtitle = (store, extra = '') => {
+  const company = store.companyName ? ' · ' + store.companyName : ''
+  return `${store.storeName}${company}${extra}`
+}
+
+// " · 3 approvals" after the store name; nothing when there are none.
+const approvalCountText = (total) => {
+  if (total > 0) {
+    const plural = total === 1 ? '' : 's'
+    return ` · ${total} approval${plural}`
+  }
+  return ''
+}
+
+// Rows of a popup list, 10 per page, reloaded when the page or the request
+// changes. Loading starts on.
+const usePopupRows = (url, params, failText) => {
+  const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const paramsKey = JSON.stringify(params)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    const token = sessionStorage.getItem('authToken')
+    axios
+      .get(url, {
+        headers: { Authorization: token },
+        params: { ...JSON.parse(paramsKey), page, limit: PAGE_SIZE },
+      })
+      .then((response) => {
+        if (active) {
+          setRows(response.data?.data?.items || [])
+          setTotal(response.data?.data?.total || 0)
+        }
+      })
+      .catch((requestError) => active && setError(requestError.response?.data?.message || failText))
+      .finally(() => active && setLoading(false))
+    return () => {
+      active = false
+    }
+  }, [url, paramsKey, page, failText])
+
+  return { rows, total, page, setPage, error, loading }
+}
+
+const CloseFooter = ({ onClose }) => (
+  <button type='button' onClick={onClose} className={`${MODAL_BUTTON} border border-gray-300`}>
+    Close
+  </button>
+)
+
+CloseFooter.propTypes = { onClose: PropTypes.func.isRequired }
 
 const StatusCell = ({ store }) => {
   const status = limitStatus(store)
@@ -144,34 +200,11 @@ StoreActions.propTypes = {
 }
 
 const HistoryModal = ({ store, onClose }) => {
-  const [rows, setRows] = useState([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    setError('')
-    const token = sessionStorage.getItem('authToken')
-    axios
-      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/stores/${store.storeId}/limit-history`, {
-        headers: { Authorization: token },
-        params: { page, limit: PAGE_SIZE },
-      })
-      .then((response) => {
-        if (active) {
-          setRows(response.data?.data?.items || [])
-          setTotal(response.data?.data?.total || 0)
-        }
-      })
-      .catch((requestError) => active && setError(requestError.response?.data?.message || 'Could not load the history'))
-      .finally(() => active && setLoading(false))
-    return () => {
-      active = false
-    }
-  }, [store.storeId, page])
+  const { rows, total, page, setPage, error, loading } = usePopupRows(
+    `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/stores/${store.storeId}/limit-history`,
+    {},
+    'Could not load the history'
+  )
 
   return (
     <LimitModal
@@ -179,11 +212,7 @@ const HistoryModal = ({ store, onClose }) => {
       subtitle={storeSubtitle(store)}
       onClose={onClose}
       size='xl'
-      footer={
-        <button type='button' onClick={onClose} className={`${MODAL_BUTTON} border border-gray-300`}>
-          Close
-        </button>
-      }
+      footer={<CloseFooter onClose={onClose} />}
     >
       <PopupList
         headers={HISTORY_HEADERS}
@@ -233,46 +262,19 @@ HistoryModal.propTypes = {
 // Every approved request for more limit at one store: how much, who
 // approved it and when. 10 per page.
 const ApprovalsModal = ({ store, onClose }) => {
-  const [rows, setRows] = useState([])
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    setError('')
-    const token = sessionStorage.getItem('authToken')
-    axios
-      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/limit-requests`, {
-        headers: { Authorization: token },
-        params: { storeId: store.storeId, status: 'APPROVED', page, limit: PAGE_SIZE },
-      })
-      .then((response) => {
-        if (active) {
-          setRows(response.data?.data?.items || [])
-          setTotal(response.data?.data?.total || 0)
-        }
-      })
-      .catch((requestError) => active && setError(requestError.response?.data?.message || 'Could not load the approvals'))
-      .finally(() => active && setLoading(false))
-    return () => {
-      active = false
-    }
-  }, [store.storeId, page])
+  const { rows, total, page, setPage, error, loading } = usePopupRows(
+    `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/limit-requests`,
+    { storeId: store.storeId, status: 'APPROVED' },
+    'Could not load the approvals'
+  )
 
   return (
     <LimitModal
       title='Approved limit'
-      subtitle={storeSubtitle(store, total > 0 ? ` · ${total} approval${total === 1 ? '' : 's'}` : '')}
+      subtitle={storeSubtitle(store, approvalCountText(total))}
       onClose={onClose}
       size='xl'
-      footer={
-        <button type='button' onClick={onClose} className={`${MODAL_BUTTON} border border-gray-300`}>
-          Close
-        </button>
-      }
+      footer={<CloseFooter onClose={onClose} />}
     >
       <PopupList
         headers={APPROVAL_HEADERS}
@@ -346,20 +348,15 @@ const LimitStoresTab = ({ onRequestRaised }) => {
     setLoading(true)
     setError('')
     try {
-      const token = sessionStorage.getItem('authToken')
-      const response = await axios.get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/limits`, {
-        headers: { Authorization: token },
-        params: {
-          page,
-          limit: PAGE_SIZE,
-          search: searchText.trim() || undefined,
-          status: status || undefined,
-          companyId: companyId || undefined,
-          from: from || undefined,
-          to: to || undefined,
-        },
+      const result = await getLimitList('limits', {
+        page,
+        limit: PAGE_SIZE,
+        search: searchText.trim() || undefined,
+        status: status || undefined,
+        companyId: companyId || undefined,
+        from: from || undefined,
+        to: to || undefined,
       })
-      const result = response.data?.data || {}
       setItems(result.items || [])
       setTotal(result.total || 0)
       setCompanies(result.companies || [])

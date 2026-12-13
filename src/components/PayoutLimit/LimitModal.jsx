@@ -61,7 +61,12 @@ const LimitModal = ({ title, subtitle, headerExtra, onClose, footer, children, s
         </div>
         <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6'>{children}</div>
         {footer && (
-          <div className='flex flex-none flex-col-reverse gap-2 border-t border-gray-200 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:justify-end sm:gap-3 sm:px-6 sm:pb-3'>
+          <div
+            className={
+              'flex flex-none flex-col-reverse gap-2 border-t border-gray-200 px-4 ' +
+              'pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:justify-end sm:gap-3 sm:px-6 sm:pb-3'
+            }
+          >
             {footer}
           </div>
         )}

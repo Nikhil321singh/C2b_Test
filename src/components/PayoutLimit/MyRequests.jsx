@@ -1,44 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
-import axios from 'axios'
-import toast from 'react-hot-toast'
 import { BeatLoader } from 'react-spinners'
 import DataCard, { CardField } from '../DataCard/DataCard'
 import ListPagination from '../ListPagination/ListPagination'
 import { PAGE_SIZE } from '../ListPagination/listPaging'
-import { Chip } from './PayoutLimitParts'
-import { REQUEST_STATUS, formatInr, requestNote } from './payoutLimitHelpers'
-
-// Same table look as Customer Payouts.
-const TH_CLASS = 'px-4 py-2 text-sm font-medium md:px-6 md:py-3 md:text-base whitespace-nowrap text-center'
-const TD_CLASS = 'px-4 py-2 text-sm text-center md:px-6 md:py-3 md:text-base'
-const rowBackground = (index) => (index % 2 === 0 ? 'bg-gray-200' : 'bg-white')
-
-const FILTERS = [
-  ['', 'All'],
-  ['open', 'Pending'],
-  ['APPROVED', 'Approved'],
-  ['REJECTED', 'Rejected'],
-]
+import { formatInr, requestNote } from './payoutLimitHelpers'
+import { RequestTable, StatusChip } from './requestListParts'
+import {
+  REQUEST_FILTERS as FILTERS,
+  TD_CLASS,
+  cancelLimitRequest,
+  formatDate,
+  getLimitList,
+  rowBackground,
+} from './requestListHelpers'
 
 const HEADERS = ['Date', 'Amount asked', 'Reason', 'Status', 'Approver note', 'Actions']
-
-const formatDate = (value) =>
-  new Date(value).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-
-const StatusChip = ({ status }) => {
-  const info = REQUEST_STATUS[status] || { label: status, tone: 'gray' }
-  return <Chip tone={info.tone}>{info.label}</Chip>
-}
-
-StatusChip.propTypes = { status: PropTypes.string.isRequired }
 
 // Only a pending request can be cancelled; decided ones show "-".
 const RowActions = ({ request, onCancel }) => {
@@ -72,12 +49,7 @@ const MyRequests = ({ reloadKey, onChanged }) => {
     setLoading(true)
     setError('')
     try {
-      const token = sessionStorage.getItem('authToken')
-      const response = await axios.get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/limit-requests`, {
-        headers: { Authorization: token },
-        params: { status: filter || undefined, page, limit: PAGE_SIZE },
-      })
-      const result = response.data?.data || {}
+      const result = await getLimitList('limit-requests', { status: filter || undefined, page, limit: PAGE_SIZE })
       setItems(result.items || [])
       setTotal(result.total || 0)
     } catch (requestError) {
@@ -91,24 +63,11 @@ const MyRequests = ({ reloadKey, onChanged }) => {
     load()
   }, [load, reloadKey])
 
-  const cancel = async (request) => {
-    if (!window.confirm(`Cancel your request for ${formatInr(request.amount)}?`)) {
-      return
-    }
-    try {
-      const token = sessionStorage.getItem('authToken')
-      await axios.post(
-        `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/payout-config/limit-requests/${request._id}/cancel`,
-        {},
-        { headers: { Authorization: token } }
-      )
-      toast.success('Request cancelled')
+  const cancel = (request) =>
+    cancelLimitRequest(request, () => {
       load()
       onChanged()
-    } catch (requestError) {
-      toast.error(requestError.response?.data?.message || 'Could not cancel the request')
-    }
-  }
+    })
 
   const emptyText = filter ? 'No requests here.' : 'You have not asked for more limit yet.'
 
@@ -175,18 +134,7 @@ const MyRequests = ({ reloadKey, onChanged }) => {
 
           {/* Laptops and desktops: table */}
           <div className='hidden lg:block'>
-            <div className='overflow-x-auto rounded-md border border-gray-300'>
-              <table className='w-full'>
-                <thead className='bg-primary text-white'>
-                  <tr>
-                    {HEADERS.map((header) => (
-                      <th key={header} className={TH_CLASS}>
-                        {header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
+            <RequestTable headers={HEADERS} wrapperClassName='overflow-x-auto rounded-md border border-gray-300'>
                   {items.map((request, index) => (
                     <tr key={request._id} className={rowBackground(index)}>
                       <td className={`${TD_CLASS} whitespace-nowrap`}>{formatDate(request.createdAt)}</td>
@@ -201,9 +149,7 @@ const MyRequests = ({ reloadKey, onChanged }) => {
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+            </RequestTable>
           </div>
         </>
       )}

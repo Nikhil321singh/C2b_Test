@@ -86,9 +86,8 @@ const ExtComps = ({
         setIsTableLoaded(false)
         // The request is handled on Store Payments.
         const code = response.data?.data?.uniqueCode || ''
-        navigate(
-          `/store-payments${code ? `?created=${encodeURIComponent(code)}` : ''}`
-        )
+        const query = code ? '?created=' + encodeURIComponent(code) : ''
+        navigate('/store-payments' + query)
       })
       .catch((error) => {
         setErrorMsg(

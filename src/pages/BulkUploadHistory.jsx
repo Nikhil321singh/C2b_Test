@@ -1,10 +1,62 @@
 import React, { useEffect, useState, useCallback } from 'react'
+import PropTypes from 'prop-types'
 import axios from 'axios'
 import { BeatLoader } from 'react-spinners'
 import AdminNavbar from '../components/Admin_Navbar'
 import SideMenu from '../components/SideMenu'
 import UploadHistoryDetailModal from '../components/UploadHistoryDetailModal'
 import DataCard, { CardField } from '../components/DataCard/DataCard'
+
+// Phones and tablets: one card per upload; tapping opens the details.
+const HistoryCards = ({ history, onSelect }) => (
+  <div className='grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden'>
+    {history.map((job) => (
+      <div
+        key={job._id}
+        className='cursor-pointer'
+        onClick={() => onSelect(job)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            onSelect(job)
+          }
+        }}
+        role='button'
+        tabIndex={0}
+      >
+        <DataCard
+          title={job.fileName}
+          subtitle={new Date(job.createdAt).toLocaleString('en-GB')}
+          badges={
+            <span className='inline-block rounded bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-800'>
+              {job.status}
+            </span>
+          }
+        >
+          <CardField label='Category'>{job.category}</CardField>
+          <CardField label='Upload Date'>
+            {new Date(job.createdAt).toLocaleString('en-GB')}
+          </CardField>
+          <CardField label='Succeeded'>
+            <span className='font-semibold text-green-600'>{job.succeeded}</span>
+          </CardField>
+          <CardField label='Rejected'>
+            <span className='font-semibold text-red-600'>{job.failed}</span>
+          </CardField>
+        </DataCard>
+      </div>
+    ))}
+    {history.length === 0 && (
+      <p className='text-center py-8 text-gray-500 col-span-full'>
+        No upload history found.
+      </p>
+    )}
+  </div>
+)
+
+HistoryCards.propTypes = {
+  history: PropTypes.array.isRequired,
+  onSelect: PropTypes.func.isRequired,
+}
 
 const BulkUploadHistory = () => {
   const [sideMenu, setSideMenu] = useState(false)
@@ -79,46 +131,7 @@ const BulkUploadHistory = () => {
     mainContent = (
       <>
         {/* Phones and tablets: cards */}
-        <div className='grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden'>
-          {history.map((job) => (
-            <div
-              key={job._id}
-              className='cursor-pointer'
-              onClick={() => handleRowClick(job)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') handleRowClick(job)
-              }}
-              role='button'
-              tabIndex={0}
-            >
-              <DataCard
-                title={job.fileName}
-                subtitle={new Date(job.createdAt).toLocaleString('en-GB')}
-                badges={
-                  <span className='inline-block rounded bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-800'>
-                    {job.status}
-                  </span>
-                }
-              >
-                <CardField label='Category'>{job.category}</CardField>
-                <CardField label='Upload Date'>
-                  {new Date(job.createdAt).toLocaleString('en-GB')}
-                </CardField>
-                <CardField label='Succeeded'>
-                  <span className='font-semibold text-green-600'>{job.succeeded}</span>
-                </CardField>
-                <CardField label='Rejected'>
-                  <span className='font-semibold text-red-600'>{job.failed}</span>
-                </CardField>
-              </DataCard>
-            </div>
-          ))}
-          {history.length === 0 && (
-            <p className='text-center py-8 text-gray-500 col-span-full'>
-              No upload history found.
-            </p>
-          )}
-        </div>
+        <HistoryCards history={history} onSelect={handleRowClick} />
 
         {/* Laptops and desktops: table */}
         <div className='hidden overflow-x-auto lg:block'>

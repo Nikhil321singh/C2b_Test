@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import PropTypes from 'prop-types'
 import { BeatLoader } from 'react-spinners'
 import axios from 'axios'
 import { IoClose } from 'react-icons/io5'
@@ -406,26 +407,80 @@ const buildCompanyFormData = (formValues, canConfigurePayout) => {
   return formData
 }
 
+// Form values as first shown: the company, with default settings blocks.
+const initialCompanyForm = (companyData) => ({
+  ...companyData,
+  emailConfiguration: companyData.emailConfiguration || { enabled: false, recipients: [], notificationTypes: ['paymentReceipt'] },
+  buybackPayoutSettings: {
+    enabled: false,
+    deviceCooldownDays: 0,
+    customerSellLimitCount: 0,
+    customerSellLimitWindowDays: 0,
+    ...companyData.buybackPayoutSettings,
+  },
+  storePaymentSettings: {
+    mode: 'COMPANY_ACCOUNTS',
+    ...companyData.storePaymentSettings,
+  },
+})
+
+// What the confirm popup lists. Never empty: pricing or documents may
+// change without a listed field.
+const companyChanges = (companyData, formValues, prevDynamicPricingEnabled, dynamicPricingEnabled) => {
+  const changes = [
+    ...describeChanges(companyData, formValues, COMPANY_CHANGE_FIELDS),
+    // Settings blocks: only that they changed (the server logs the detail).
+    ...SETTINGS_CHANGE_FIELDS.filter(
+      ([field]) => asText(companyData[field]) !== asText(formValues[field]),
+    ).map(([field, label]) => ({ field, label, from: 'previous', to: 'updated' })),
+  ]
+  if (dynamicPricingEnabled !== prevDynamicPricingEnabled) {
+    changes.push({
+      field: 'dynamicPricing',
+      label: 'Dynamic pricing',
+      from: prevDynamicPricingEnabled ? 'Enabled' : 'Disabled',
+      to: dynamicPricingEnabled ? 'Enabled' : 'Disabled',
+    })
+  }
+  if (!changes.length) {
+    changes.push({ field: 'other', label: 'Pricing / documents', from: '—', to: 'updated' })
+  }
+  return changes
+}
+
+// Name, codes, contact details and the yes / no switches.
+const CompanyBasicFields = ({ formValues, handleChange }) => (
+  <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+    <FormField label='Name' name='name' value={formValues.name} onChange={handleChange} required />
+    <FormField label='Company Code' name='companyCode' value={formValues.companyCode} onChange={handleChange} required readOnly />
+    <FormField label='Address' name='address' value={formValues.address} onChange={handleChange} />
+    <FormField label='Contact Number' name='contactNumber' value={formValues.contactNumber} onChange={handleChange} />
+    <FormField label='GST Number' name='gstNumber' value={formValues.gstNumber} onChange={handleChange} />
+    <FormField label='PAN Number' name='panNumber' value={formValues.panNumber} onChange={handleChange} />
+    <FormField label='Remarks' name='remarks' value={formValues.remarks} onChange={handleChange} />
+    <SelectField label='Show Price' name='showPrice' value={formValues.showPrice?.toString() || 'false'} onChange={handleChange} options={booleanOptions} />
+    <SelectField label='Mask Info' name='maskInfo' value={formValues.maskInfo?.toString() || 'false'} onChange={handleChange} options={booleanOptions} />
+    <SelectField
+      label='Aadhaar Verification'
+      name='aadharVerificationRequired'
+      value={formValues.aadharVerificationRequired?.toString() || 'true'}
+      onChange={handleChange}
+      options={booleanOptions}
+    />
+  </div>
+)
+
+CompanyBasicFields.propTypes = {
+  formValues: PropTypes.object.isRequired,
+  handleChange: PropTypes.func.isRequired,
+}
+
 const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
   const profile = JSON.parse(sessionStorage.getItem('profile') || '{}')
   // Sub Admin: only their assigned companies reach this screen.
   const canConfigurePayout = ['Super Admin', 'Sub Admin'].includes(profile?.role)
   const [isTableLoading, setIsTableLoading] = useState(false);
-  const [formValues, setFormValues] = useState({
-    ...companyData,
-    emailConfiguration: companyData.emailConfiguration || { enabled: false, recipients: [], notificationTypes: ['paymentReceipt'] },
-    buybackPayoutSettings: {
-      enabled: false,
-      deviceCooldownDays: 0,
-      customerSellLimitCount: 0,
-      customerSellLimitWindowDays: 0,
-      ...companyData.buybackPayoutSettings,
-    },
-    storePaymentSettings: {
-      mode: 'COMPANY_ACCOUNTS',
-      ...companyData.storePaymentSettings,
-    },
-  })
+  const [formValues, setFormValues] = useState(initialCompanyForm(companyData))
   const [dynamicPricingEnabled, setDynamicPricingEnabled] = useState(false)
   const [prevDynamicPricingEnabled, setPrevDynamicPricingEnabled] = useState(false)
   const [slabs, setSlabs] = useState([])
@@ -509,25 +564,9 @@ const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
       toast.error(missingReason)
       return
     }
-    const changes = [
-      ...describeChanges(companyData, formValues, COMPANY_CHANGE_FIELDS),
-      // Settings blocks: only that they changed (the server logs the detail).
-      ...SETTINGS_CHANGE_FIELDS.filter(
-        ([field]) => asText(companyData[field]) !== asText(formValues[field]),
-      ).map(([field, label]) => ({ field, label, from: 'previous', to: 'updated' })),
-    ]
-    if (dynamicPricingEnabled !== prevDynamicPricingEnabled) {
-      changes.push({
-        field: 'dynamicPricing',
-        label: 'Dynamic pricing',
-        from: prevDynamicPricingEnabled ? 'Enabled' : 'Disabled',
-        to: dynamicPricingEnabled ? 'Enabled' : 'Disabled',
-      })
-    }
-    if (!changes.length) {
-      changes.push({ field: 'other', label: 'Pricing / documents', from: '—', to: 'updated' })
-    }
-    setPendingChanges(changes)
+    setPendingChanges(
+      companyChanges(companyData, formValues, prevDynamicPricingEnabled, dynamicPricingEnabled)
+    )
   }
 
   // Step 2: confirmed, save.
@@ -571,24 +610,7 @@ const EditCompany = ({ companyData, setEditBoxOpen, setEditSuccess }) => {
       <LoadingSpinner isLoading={isTableLoading} />
       <FormHeader onClose={() => setEditBoxOpen(false)} />
       <form onSubmit={handleSubmit} className='px-6 pb-6 flex flex-col gap-4'>
-        <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-          <FormField label='Name' name='name' value={formValues.name} onChange={handleChange} required />
-          <FormField label='Company Code' name='companyCode' value={formValues.companyCode} onChange={handleChange} required readOnly />
-          <FormField label='Address' name='address' value={formValues.address} onChange={handleChange} />
-          <FormField label='Contact Number' name='contactNumber' value={formValues.contactNumber} onChange={handleChange} />
-          <FormField label='GST Number' name='gstNumber' value={formValues.gstNumber} onChange={handleChange} />
-          <FormField label='PAN Number' name='panNumber' value={formValues.panNumber} onChange={handleChange} />
-          <FormField label='Remarks' name='remarks' value={formValues.remarks} onChange={handleChange} />
-          <SelectField label='Show Price' name='showPrice' value={formValues.showPrice?.toString() || 'false'} onChange={handleChange} options={booleanOptions} />
-          <SelectField label='Mask Info' name='maskInfo' value={formValues.maskInfo?.toString() || 'false'} onChange={handleChange} options={booleanOptions} />
-          <SelectField
-            label='Aadhaar Verification'
-            name='aadharVerificationRequired'
-            value={formValues.aadharVerificationRequired?.toString() || 'true'}
-            onChange={handleChange}
-            options={booleanOptions}
-          />
-        </div>
+        <CompanyBasicFields formValues={formValues} handleChange={handleChange} />
 
         <PayoutSettingsSection
           settings={formValues.buybackPayoutSettings}

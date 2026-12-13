@@ -175,7 +175,8 @@ export const requestNote = (request) => {
   const messages = [...(request.messages || [])].reverse()
   if (request.status === 'APPROVED') {
     const comment = messages.find((m) => m.kind === 'APPROVE')?.text
-    return `${formatInr(request.approvedAmount)} added${comment ? `: ${comment}` : ''}`
+    const suffix = comment ? ': ' + comment : ''
+    return `${formatInr(request.approvedAmount)} added${suffix}`
   }
   if (request.status === 'REJECTED') {
     return messages.find((m) => m.kind === 'REJECT')?.text || '-'

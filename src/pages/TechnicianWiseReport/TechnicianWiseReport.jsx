@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import PropTypes from 'prop-types'
 import AdminNavbar from '../../components/Admin_Navbar'
 import SideMenu from '../../components/SideMenu'
 import TechnicianWiseTable from '../../components/TechnicianWiseTable/TechnicianWiseTable'
@@ -12,6 +13,86 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { BeatLoader } from 'react-spinners'
 import DataCard, { CardField } from '../../components/DataCard/DataCard'
+
+// "2026-01-31" -> "31-01-2026"; "N/A" when there is no date.
+function reverseDate(itemDate) {
+  if (!itemDate) {
+    return 'N/A'
+  }
+  const dateArr = itemDate.split('-')
+  return dateArr.reverse().join('-')
+}
+
+// Excel file of the technician report.
+const downloadExcelTechnicianWiseReport = (apiData) => {
+  const fileType =
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8'
+  const fileExtension = '.xlsx'
+  const formattedData = apiData.map((item) => {
+    return {
+      Date: reverseDate(item?.date),
+      Location: item.store?.storeName,
+      Technician: item.user?.name,
+      'No. of Devices Picked': item.totalDevice,
+    }
+  })
+
+  const wsTechnicianWiseReport = XLSX.utils.json_to_sheet(formattedData)
+  const wbTechnicianWiseReport = {
+    Sheets: { data: wsTechnicianWiseReport },
+    SheetNames: ['data'],
+  }
+  const excelBufferTechnicianWiseReport = XLSX.write(wbTechnicianWiseReport, {
+    bookType: 'xlsx',
+    type: 'array',
+  })
+
+  const dataFileTechnicianWiseReport = new Blob(
+    [excelBufferTechnicianWiseReport],
+    {
+      type: fileType,
+    }
+  )
+  saveAs(dataFileTechnicianWiseReport, 'Techninician_Report' + fileExtension)
+}
+
+// Phones and tablets: one card per technician and day.
+const TechnicianCards = ({ tableData, loading }) => (
+  <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+    {tableData?.map((item, index) => (
+      <DataCard
+        key={index}
+        title={
+          `${item.user?.firstName || ''} ${item.user?.lastName || ''}`.trim() ||
+          'Technician'
+        }
+        subtitle={reverseDate(item?.date)}
+        badges={
+          <span className='inline-block px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700 border border-gray-300'>
+            Devices: {item.totalDevice}
+          </span>
+        }
+      >
+        <CardField label='Date'>{reverseDate(item?.date)}</CardField>
+        <CardField label='Location'>{item.store?.storeName}</CardField>
+        <CardField label='Technician'>
+          {`${item.user?.firstName || ''} ${item.user?.lastName || ''}`.trim()}
+        </CardField>
+        <CardField label='Devices picked'>{item.totalDevice}</CardField>
+      </DataCard>
+    ))}
+    {!loading && tableData?.length === 0 && (
+      <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+        No data found.
+      </p>
+    )}
+  </div>
+)
+
+TechnicianCards.propTypes = {
+  tableData: PropTypes.array,
+  loading: PropTypes.bool.isRequired,
+}
 
 const TechnicianWiseReport = () => {
   const [sideMenu, setsideMenu] = useState(false)
@@ -64,37 +145,6 @@ const TechnicianWiseReport = () => {
     getTableData()
   }, [toDateDup, fromDateDup])
 
-  const downloadExcelTechnicianWiseReport = (apiData) => {
-    const fileType =
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8'
-    const fileExtension = '.xlsx'
-    const formattedData = apiData.map((item) => {
-      return {
-        Date: reverseDate(item?.date),
-        Location: item.store?.storeName,
-        Technician: item.user?.name,
-        'No. of Devices Picked': item.totalDevice,
-      }
-    })
-
-    const wsTechnicianWiseReport = XLSX.utils.json_to_sheet(formattedData)
-    const wbTechnicianWiseReport = {
-      Sheets: { data: wsTechnicianWiseReport },
-      SheetNames: ['data'],
-    }
-    const excelBufferTechnicianWiseReport = XLSX.write(wbTechnicianWiseReport, {
-      bookType: 'xlsx',
-      type: 'array',
-    })
-
-    const dataFileTechnicianWiseReport = new Blob(
-      [excelBufferTechnicianWiseReport],
-      {
-        type: fileType,
-      }
-    )
-    saveAs(dataFileTechnicianWiseReport, 'Techninician_Report' + fileExtension)
-  }
 
   const fetchTechnicianDownloadData = () => {
     const userToken = sessionStorage.getItem('authToken')
@@ -142,13 +192,6 @@ const TechnicianWiseReport = () => {
         .split('T')[0]
       setToDateDup(formatDate)
     }
-  }
-  function reverseDate(itemDate) {
-    if (!itemDate) {
-      return 'N/A'
-    }
-    const dateArr = itemDate.split('-')
-    return dateArr.reverse().join('-')
   }
   const handleSearchClear = useCallback(() => {
     setSearchValue('')
@@ -221,35 +264,7 @@ const TechnicianWiseReport = () => {
       </div>
 
       {/* Phones and tablets: cards */}
-      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
-        {tableData?.map((item, index) => (
-          <DataCard
-            key={index}
-            title={
-              `${item.user?.firstName || ''} ${item.user?.lastName || ''}`.trim() ||
-              'Technician'
-            }
-            subtitle={reverseDate(item?.date)}
-            badges={
-              <span className='inline-block px-2 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700 border border-gray-300'>
-                Devices: {item.totalDevice}
-              </span>
-            }
-          >
-            <CardField label='Date'>{reverseDate(item?.date)}</CardField>
-            <CardField label='Location'>{item.store?.storeName}</CardField>
-            <CardField label='Technician'>
-              {`${item.user?.firstName || ''} ${item.user?.lastName || ''}`.trim()}
-            </CardField>
-            <CardField label='Devices picked'>{item.totalDevice}</CardField>
-          </DataCard>
-        ))}
-        {!loading && tableData?.length === 0 && (
-          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
-            No data found.
-          </p>
-        )}
-      </div>
+      <TechnicianCards tableData={tableData} loading={loading} />
 
       {/* Laptops and desktops: table */}
       <div className='hidden overflow-x-auto lg:block'>

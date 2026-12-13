@@ -98,20 +98,36 @@ export const payoutFilterChips = (filters, options, onChange) => {
     onChange({ ...filters, ...Object.fromEntries(keys.map((key) => [key, ''])) })
   const chips = []
   const add = (key, label) => chips.push({ key, label, onRemove: clear(key) })
-  if (filters.status) add('status', `Status: ${labelFrom(STATUS_OPTIONS, filters.status)}`)
-  if (filters.companyId) add('companyId', `Company: ${rowLabel(options.companies, filters.companyId)}`)
-  if (filters.storeId) add('storeId', `Store: ${rowLabel(options.stores, filters.storeId)}`)
+  if (filters.status) {
+    add('status', `Status: ${labelFrom(STATUS_OPTIONS, filters.status)}`)
+  }
+  if (filters.companyId) {
+    add('companyId', `Company: ${rowLabel(options.companies, filters.companyId)}`)
+  }
+  if (filters.storeId) {
+    add('storeId', `Store: ${rowLabel(options.stores, filters.storeId)}`)
+  }
   if (filters.approvalStatus) {
     add('approvalStatus', `Approval: ${labelFrom(APPROVAL_OPTIONS, filters.approvalStatus)}`)
   }
-  if (filters.linkState) add('linkState', `Customer link: ${labelFrom(LINK_OPTIONS, filters.linkState)}`)
-  if (filters.paidBy) add('paidBy', `Paid by: ${rowLabel(options.paidBy, filters.paidBy)}`)
-  if (filters.decidedBy) add('decidedBy', `Approved / rejected by: ${rowLabel(options.decidedBy, filters.decidedBy)}`)
-  if (filters.logisticsStatus) add('logisticsStatus', `Logistics: ${filters.logisticsStatus}`)
-  ;[
+  if (filters.linkState) {
+    add('linkState', `Customer link: ${labelFrom(LINK_OPTIONS, filters.linkState)}`)
+  }
+  if (filters.paidBy) {
+    add('paidBy', `Paid by: ${rowLabel(options.paidBy, filters.paidBy)}`)
+  }
+  if (filters.decidedBy) {
+    add('decidedBy', `Approved / rejected by: ${rowLabel(options.decidedBy, filters.decidedBy)}`)
+  }
+  if (filters.logisticsStatus) {
+    add('logisticsStatus', `Logistics: ${filters.logisticsStatus}`)
+  }
+  // Date ranges: one chip per range (added for every filter set).
+  const dateRanges = [
     ['createdFrom', 'createdTo', 'Created'],
     ['paidFrom', 'paidTo', 'Paid on'],
-  ].forEach(([fromKey, toKey, title]) => {
+  ]
+  dateRanges.forEach(([fromKey, toKey, title]) => {
     if (filters[fromKey] || filters[toKey]) {
       chips.push({
         key: fromKey,

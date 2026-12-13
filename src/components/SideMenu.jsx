@@ -106,7 +106,8 @@ export default SideMenu
 // Slide-in side menu panel; slides fully off-screen (by its own width) when
 // closed. Width scales for phones/tablets and stays 200px on desktops.
 const MENU_PANEL_CLASS =
-  'menu fixed left-0 top-0 h-full w-[78vw] max-w-[260px] md:w-[220px] lg:w-[200px] bg-slate-300 z-50 flex items-start justify-center overflow-y-auto overscroll-contain transition-all duration-950 ease-in '
+  'menu fixed left-0 top-0 h-full w-[78vw] max-w-[260px] md:w-[220px] lg:w-[200px] bg-slate-300 z-50 ' +
+  'flex items-start justify-center overflow-y-auto overscroll-contain transition-all duration-950 ease-in '
 
 // Panel and list shared by every role's menu.
 const MenuPanel = ({ sideMenu, children }) => (
