@@ -10,6 +10,21 @@ import {
   notificationTargetPath,
 } from '../../services/notificationService'
 
+// Bell button; the open state adds a highlight.
+const BELL_BUTTON_CLASS =
+  'relative flex items-center justify-center w-10 h-10 rounded-full text-gray-700 transition-colors ' +
+  'hover:bg-gray-100 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary '
+
+// Unread count bubble on the bell.
+const UNREAD_BADGE_CLASS =
+  'absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center ' +
+  'text-[10px] font-bold leading-none text-white bg-primary rounded-full ring-2 ring-white'
+
+// Dropdown panel: full width on phones, a 24rem panel under the bell from sm up.
+const PANEL_CLASS =
+  'fixed left-2 right-2 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-96 ' +
+  'bg-white border border-gray-200 shadow-xl rounded-lg overflow-hidden z-[200]'
+
 const POLL_INTERVAL_MS = 30000
 
 // Compact relative time, e.g. "just now", "5m", "3h", "2d".
@@ -197,21 +212,18 @@ const NotificationBell = ({ pollIntervalMs = POLL_INTERVAL_MS }) => {
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={open}
         title='Notifications'
-        className={
-          'relative flex items-center justify-center w-10 h-10 rounded-full text-gray-700 transition-colors hover:bg-gray-100 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ' +
-          (open ? 'bg-gray-100 text-primary' : '')
-        }
+        className={BELL_BUTTON_CLASS + (open ? 'bg-gray-100 text-primary' : '')}
       >
         {unreadCount > 0 ? <IoMdNotifications size={26} /> : <IoMdNotificationsOutline size={26} />}
         {unreadCount > 0 && (
-          <span className='absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold leading-none text-white bg-primary rounded-full ring-2 ring-white'>
+          <span className={UNREAD_BADGE_CLASS}>
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className='fixed left-2 right-2 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-96 bg-white border border-gray-200 shadow-xl rounded-lg overflow-hidden z-[200]'>
+        <div className={PANEL_CLASS}>
           <div className='flex items-center justify-between px-4 py-3 border-b border-gray-200'>
             <span className='flex items-center gap-2'>
               <span className='font-semibold text-sm text-gray-900'>Notifications</span>

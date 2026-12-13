@@ -144,6 +144,40 @@ function hanldlejsx_pdf(leadData, setReceipt) {
     .catch((err) => console.error("PDF Generation Error:", err));
 }
 
+// Price fields of the sale, in the order the server reads them. Dynamic
+// pricing sends the slab and quote details too.
+const appendPriceFields = (formData, sale) => {
+  const {
+    responseData,
+    deviceType,
+    dynamicPricingEnabled,
+    isSlabApplied,
+    exactValue,
+    slabBonusAmount,
+    negotiatedAmount,
+    slabApplied,
+    totalCouponDiscount,
+  } = sale;
+  // Laptops (CTG1) carry a conversion fee.
+  const conversionFee = deviceType === 'CTG1' ? Number(responseData.conversionFee) : 0;
+  if (dynamicPricingEnabled) {
+    const baseVal = isSlabApplied ? Number(exactValue) : Number(exactValue) - Number(slabBonusAmount);
+    formData.append("sellingPrice", baseVal - conversionFee);
+    formData.append("bonusPrice", 0);
+    formData.append("negotiatedAmount", negotiatedAmount);
+    formData.append("slabBonusAmount", slabBonusAmount);
+    formData.append("slabApplied", slabApplied);
+    formData.append("exactValue", exactValue);
+    formData.append("quotedPrice", responseData.quotedPrice ?? (Number(exactValue) - Number(slabBonusAmount)));
+    formData.append("couponDiscount", totalCouponDiscount);
+  } else {
+    formData.append("sellingPrice", Math.round(responseData.price) - conversionFee);
+    formData.append("bonusPrice", 0);
+    formData.append("negotiatedAmount", negotiatedAmount);
+    formData.append("couponDiscount", totalCouponDiscount);
+  }
+};
+
 const SpecialOffers = () => {
   const storedDisableBtn = sessionStorage.getItem("disableBtn");
   const initialDisableBtn = storedDisableBtn
@@ -256,23 +290,17 @@ const SpecialOffers = () => {
     const deviceType = sessionStorage.getItem("DeviceType");
     const newCouponVal = getCouponVal(isSelected);
     const totalCouponDiscount = Number(couponDiscount) + newCouponVal;
-    if (dynamicPricingEnabled) {
-      const baseVal = isSlabApplied ? Number(exactValue) : Number(exactValue) - Number(slabBonusAmount);
-      const sellingPrice = baseVal - (deviceType === 'CTG1' ? Number(responseData.conversionFee) : 0);
-      formData.append("sellingPrice", sellingPrice);
-      formData.append("bonusPrice", 0);
-      formData.append("negotiatedAmount", negotiatedAmount);
-      formData.append("slabBonusAmount", slabBonusAmount);
-      formData.append("slabApplied", slabApplied);
-      formData.append("exactValue", exactValue);
-      formData.append("quotedPrice", responseData.quotedPrice ?? (Number(exactValue) - Number(slabBonusAmount)));
-      formData.append("couponDiscount", totalCouponDiscount);
-    } else {
-      formData.append("sellingPrice", Math.round(responseData.price) - (deviceType === 'CTG1' ? Number(responseData.conversionFee) : 0));
-      formData.append("bonusPrice", 0);
-      formData.append("negotiatedAmount", negotiatedAmount);
-      formData.append("couponDiscount", totalCouponDiscount);
-    }
+    appendPriceFields(formData, {
+      responseData,
+      deviceType,
+      dynamicPricingEnabled,
+      isSlabApplied,
+      exactValue,
+      slabBonusAmount,
+      negotiatedAmount,
+      slabApplied,
+      totalCouponDiscount,
+    });
     axios
       .post(
         `${
@@ -453,7 +481,10 @@ const SubSpecialOffers = ({
           type="button"
           onClick={handleSubmit}
           disabled={isLoading}
-          className="bg-primary relative w-full text-center py-1 px-2 rounded-lg flex justify-between text-white items-center cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+          className={
+            'bg-primary relative w-full text-center py-1 px-2 rounded-lg flex justify-between text-white ' +
+            'items-center cursor-pointer disabled:cursor-not-allowed disabled:opacity-70'
+          }
         >
           {isLoading && (
             <CgSpinner

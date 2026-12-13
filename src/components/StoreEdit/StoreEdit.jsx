@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import PropTypes from 'prop-types'
 import { BeatLoader } from 'react-spinners'
 import axios from 'axios'
 import { IoClose } from 'react-icons/io5'
@@ -198,20 +199,108 @@ const PayoutSettingsSection = ({ settings, onChange }) => {
   )
 }
 
+// Form values as first shown: the store, with default payout settings.
+const initialStoreForm = (storeData) => ({
+  ...storeData,
+  payoutSettings: {
+    enabled: false,
+    mode: 'MANUAL',
+    approvalEnabled: false,
+    approvalThreshold: 0,
+    payoutCeiling: 0,
+    customerLinkExpiryMinutes: 30,
+    ...storeData?.payoutSettings,
+  },
+})
+
+// The store update sent to the server (numbers as numbers).
+const storeUpdateData = (formData) => ({
+  id: formData._id,
+  storeName: formData.storeName,
+  uniqueId: formData.uniqueId,
+  email: formData.email,
+  contactNumber: formData.contactNumber,
+  region: formData.region,
+  address: formData.address,
+  companyId: formData?.companyId?._id,
+  payoutSettings: {
+    ...formData.payoutSettings,
+    approvalThreshold: Number(
+      formData.payoutSettings.approvalThreshold || 0
+    ),
+    payoutCeiling: Number(
+      formData.payoutSettings.payoutCeiling || 0
+    ),
+    customerLinkExpiryMinutes: Number(
+      formData.payoutSettings.customerLinkExpiryMinutes || 30
+    ),
+  },
+})
+
+// Fields shown in the "confirm changes" list.
+const storeChangeFields = (companyName) => [
+  ['companyId', 'Company', companyName],
+  ['storeName', 'Store name'],
+  ['email', 'Email'],
+  ['contactNumber', 'Contact number'],
+  ['region', 'Region'],
+  ['address', 'Address'],
+]
+
+// The payout limit failed to save (the store details may have saved).
+const limitSaveError = (storeChanged, error) => {
+  const prefix = storeChanged ? 'Store details saved, but the payout limit was not: ' : ''
+  return `${prefix}${apiErrorMessage(error, 'Failed to save the payout limit')}`
+}
+
+// Full-screen spinner while saving.
+const LoadingOverlay = () => (
+  <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <BeatLoader color='var(--primary-color)' loading size={15} />
+  </div>
+)
+
+const StoreEditHeader = ({ onClose }) => (
+  <>
+    {/* Close Icon */}
+    <IoClose
+      size={30}
+      className='absolute top-4 right-4 text-primary transition hover:rotate-[360deg] duration-500 cursor-pointer'
+      onClick={onClose}
+    />
+  </>
+)
+
+StoreEditHeader.propTypes = { onClose: PropTypes.func.isRequired }
+
+const StoreEditHeading = () => (
+  <div className='mb-6 border-b-2 pb-2'>
+    <p className='text-3xl md:text-4xl font-bold'>
+      Update Store Details
+    </p>
+    <p className='text-base md:text-lg'>
+      All fields marked with * are required
+    </p>
+  </div>
+)
+
+const SubmitRow = ({ response }) => (
+  <div className='mt-8 flex flex-row flex-wrap items-center gap-4'>
+    <button
+      type='submit'
+      className='font-medium text-sm text-white px-4 py-2 rounded bg-primary'
+    >
+      Update Details
+    </button>
+    <p className='text-primary'>{response}</p>
+  </div>
+)
+
+SubmitRow.propTypes = { response: PropTypes.string }
+
 const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
   const [isTableLoaded, setIsTableLoaded] = useState(false)
-  const [formData, setFormData] = useState({
-    ...storeData,
-    payoutSettings: {
-      enabled: false,
-      mode: 'MANUAL',
-      approvalEnabled: false,
-      approvalThreshold: 0,
-      payoutCeiling: 0,
-      customerLinkExpiryMinutes: 30,
-      ...storeData?.payoutSettings,
-    },
-  })
+  const [formData, setFormData] = useState(initialStoreForm(storeData))
   const [response, setResponse] = useState('')
   const [companies, setCompanies] = useState([])
   const [pending, setPending] = useState(null)
@@ -267,38 +356,10 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
     if (!validateFormData(formData, setResponse, setIsTableLoaded)) {
       return
     }
-    const data = {
-      id: formData._id,
-      storeName: formData.storeName,
-      uniqueId: formData.uniqueId,
-      email: formData.email,
-      contactNumber: formData.contactNumber,
-      region: formData.region,
-      address: formData.address,
-      companyId: formData?.companyId?._id,
-      payoutSettings: {
-        ...formData.payoutSettings,
-        approvalThreshold: Number(
-          formData.payoutSettings.approvalThreshold || 0
-        ),
-        payoutCeiling: Number(
-          formData.payoutSettings.payoutCeiling || 0
-        ),
-        customerLinkExpiryMinutes: Number(
-          formData.payoutSettings.customerLinkExpiryMinutes || 30
-        ),
-      },
-    }
+    const data = storeUpdateData(formData)
 
     const before = { ...storeData, companyId: storeData?.companyId?._id }
-    const changes = describeChanges(before, data, [
-      ['companyId', 'Company', companyName],
-      ['storeName', 'Store name'],
-      ['email', 'Email'],
-      ['contactNumber', 'Contact number'],
-      ['region', 'Region'],
-      ['address', 'Address'],
-    ])
+    const changes = describeChanges(before, data, storeChangeFields(companyName))
     if (initialPayout !== JSON.stringify(formData.payoutSettings)) {
       changes.push({ field: 'payoutSettings', label: 'Customer payout settings', from: 'previous', to: 'updated' })
     }
@@ -362,9 +423,7 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
         message = [message, 'Payout limit saved'].filter(Boolean).join('. ')
       } catch (error) {
         setIsTableLoaded(false)
-        setResponse(
-          `${storeChanged ? 'Store details saved, but the payout limit was not: ' : ''}${apiErrorMessage(error, 'Failed to save the payout limit')}`
-        )
+        setResponse(limitSaveError(storeChanged, error))
         return
       }
     }
@@ -387,15 +446,7 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
         onConfirm={saveConfirmed}
         onCancel={() => setPending(null)}
       />
-      {isTableLoaded && (
-        <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
-          <BeatLoader
-            color='var(--primary-color)'
-            loading={isTableLoaded}
-            size={15}
-          />
-        </div>
-      )}
+      {isTableLoaded && <LoadingOverlay />}
 
       <div
         style={{
@@ -404,23 +455,10 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
         }}
         className='bg-white w-full max-w-[900px] mx-auto mt-4 py-8 flex flex-col items-center px-4 md:px-10 relative'
       >
-        {/* Close Icon */}
-        <IoClose
-          size={30}
-          className='absolute top-4 right-4 text-primary transition hover:rotate-[360deg] duration-500 cursor-pointer'
-          onClick={closeHandler}
-        />
+        <StoreEditHeader onClose={closeHandler} />
 
         <div className='flex flex-col w-full'>
-          {/* Heading */}
-          <div className='mb-6 border-b-2 pb-2'>
-            <p className='text-3xl md:text-4xl font-bold'>
-              Update Store Details
-            </p>
-            <p className='text-base md:text-lg'>
-              All fields marked with * are required
-            </p>
-          </div>
+          <StoreEditHeading />
 
           {/* Form */}
           <form className='flex flex-col gap-4' onSubmit={submitHandler}>
@@ -460,15 +498,7 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
               onLoaded={onLimitLoaded}
             />
 
-            <div className='mt-8 flex flex-row flex-wrap items-center gap-4'>
-              <button
-                type='submit'
-                className='font-medium text-sm text-white px-4 py-2 rounded bg-primary'
-              >
-                Update Details
-              </button>
-              <p className='text-primary'>{response}</p>
-            </div>
+            <SubmitRow response={response} />
           </form>
         </div>
       </div>

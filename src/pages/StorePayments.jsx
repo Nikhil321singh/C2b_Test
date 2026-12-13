@@ -544,149 +544,65 @@ PaymentDetailModal.propTypes = {
   onClose: PropTypes.func.isRequired,
 }
 
-const StorePayments = () => {
-  const [sideMenu, setSideMenu] = useState(false)
-  const [items, setItems] = useState([])
-  const [status, setStatus] = useState('')
-  const [statusDrop, setStatusDrop] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [busyId, setBusyId] = useState('')
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
-  const [selected, setSelected] = useState(null)
-  const [confirming, setConfirming] = useState(null)
-  const [confirmError, setConfirmError] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const limit = PAGE_SIZE
-  const [total, setTotal] = useState(0)
-  const debouncedSearch = useDebouncedValue(search.trim())
-  const [filters, setFilters] = useState(EMPTY_STORE_PAYMENT_FILTERS)
-  const [filterOptions, setFilterOptions] = useState({})
-  // The list waits for the options, so the first load already uses the tab.
-  const [optionsReady, setOptionsReady] = useState(false)
-  const filterParams = useMemo(() => storePaymentFilterParams(filters), [filters])
-  // Company tab (focus company / other companies) for multi-company users.
-  const [companyTab, setCompanyTab] = useState(FOCUS_TAB)
-  const focusCompany = filterOptions.focusCompany
-  const showCompanyTabs = Boolean(filterOptions.canFilterCompany && focusCompany?.id)
-  const tabOptions = useMemo(
-    () => (showCompanyTabs ? optionsForTab(filterOptions, companyTab, focusCompany.id) : filterOptions),
-    [filterOptions, showCompanyTabs, companyTab, focusCompany]
-  )
-  const changeCompanyTab = (tab) => {
-    setCompanyTab(tab)
-    setFilters((current) => ({ ...current, companyId: '', storeId: '', region: '' }))
-  }
-  // Only the newest list request may update the table.
-  const latestRequest = useRef(0)
-  const token = sessionStorage.getItem('authToken')
-  const profile = JSON.parse(sessionStorage.getItem('profile') || '{}')
+// List request parameters. The API counts pages from 0; the pager shows
+// them from 1.
+const listParams = ({ page, limit, status, debouncedSearch, filterParams, showCompanyTabs, companyTab }) => ({
+  page: page - 1,
+  limit,
+  ...(status ? { status } : {}),
+  ...(debouncedSearch ? { search: debouncedSearch } : {}),
+  ...filterParams,
+  ...(showCompanyTabs ? { tab: companyTab } : {}),
+})
 
-  // Search and paging run on the server, over every request the user may see.
-  // The API counts pages from 0; the pager shows them from 1.
-  const load = useCallback(async () => {
-    const requestId = latestRequest.current + 1
-    latestRequest.current = requestId
-    const isStale = () => requestId !== latestRequest.current
-    setLoading(true)
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments`,
-        {
-          headers: { Authorization: token },
-          params: {
-            page: page - 1,
-            limit,
-            ...(status ? { status } : {}),
-            ...(debouncedSearch ? { search: debouncedSearch } : {}),
-            ...filterParams,
-            ...(showCompanyTabs ? { tab: companyTab } : {}),
-          },
-        }
-      )
-      if (isStale()) {
-        return
-      }
-      const data = response.data.data
-      const count = data.total || 0
-      const lastPage = Math.max(Math.ceil(count / limit), 1)
-      // The last row of the last page left the list (e.g. after Mark Paid).
-      if (page > lastPage) {
-        setPage(lastPage)
-        return
-      }
-      setItems(data.items || [])
-      setTotal(count)
-      setError('')
-    } catch (requestError) {
-      if (!isStale()) {
-        setError(
-          requestError.response?.data?.message ||
-            'Unable to load store payment requests'
-        )
-      }
-    } finally {
-      if (!isStale()) {
-        setLoading(false)
-      }
-    }
-  }, [status, token, page, limit, debouncedSearch, filterParams, showCompanyTabs, companyTab])
+// Filter dropdown choices from the server, with ids as text.
+const filterOptionsFrom = (data) => ({
+  stores: (data.stores || []).map((store) => ({
+    ...store,
+    _id: String(store._id),
+    companyId: store.companyId ? String(store.companyId) : '',
+  })),
+  companies: (data.companies || []).map((company) => ({
+    ...company,
+    _id: String(company._id),
+  })),
+  canFilterCompany: Boolean(data.canFilterCompany),
+  focusCompany: data.focusCompany,
+})
 
-  // A new search or filter starts again from the first page.
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch, filterParams, companyTab])
+// Sub Admin: Super Admin's actions; the list holds only their companies.
+const canMarkPaidFor = (profile, item) =>
+  profile.role === USER_ROLES.SUPER_ADMIN ||
+  profile.role === USER_ROLES.SUB_ADMIN ||
+  (profile.role === USER_ROLES.ACCOUNTS_USER &&
+    item.paymentMode === 'COMPANY_ACCOUNTS') ||
+  (profile.role === USER_ROLES.MANAGER &&
+    item.paymentMode === 'MANAGER_FUNDS')
 
-  // Dropdown choices: stores (with region and company) and, for Super Admin
-  // and Accounts User, companies. Only those the user may see are returned.
-  useEffect(() => {
-    let active = true
-    axios
-      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments`, {
-        headers: { Authorization: token },
-        params: { page: 0, limit: 1, withStores: 'true' },
-      })
-      .then((response) => {
-        const data = response.data?.data || {}
-        if (active) {
-          setFilterOptions({
-            stores: (data.stores || []).map((store) => ({
-              ...store,
-              _id: String(store._id),
-              companyId: store.companyId ? String(store.companyId) : '',
-            })),
-            companies: (data.companies || []).map((company) => ({
-              ...company,
-              _id: String(company._id),
-            })),
-            canFilterCompany: Boolean(data.canFilterCompany),
-            focusCompany: data.focusCompany,
-          })
-        }
-      })
-      .catch(() => {
-        // Payment mode and date filters still work without the lists.
-      })
-      .finally(() => {
-        if (active) {
-          setOptionsReady(true)
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [token])
+const canAccountActionFor = (profile) =>
+  profile.role === USER_ROLES.ACCOUNTS_USER ||
+  profile.role === USER_ROLES.SUPER_ADMIN ||
+  profile.role === USER_ROLES.SUB_ADMIN
 
-  useEffect(() => {
-    if (optionsReady) {
-      load()
-    }
-  }, [load, optionsReady])
-
+// Row actions: flag, unflag, mark paid (through the Confirm Payment form)
+// and view. Built on every render from the screen's current state.
+const paymentActions = ({
+  busyId,
+  setBusyId,
+  setError,
+  setMessage,
+  load,
+  token,
+  confirming,
+  setConfirming,
+  setConfirmError,
+  setSelected,
+}) => {
+  // Resolves '' when done, the error text when it failed, and nothing when
+  // another action is still running.
   const perform = async (item, action, body = {}) => {
     if (busyId) {
-      return
+      return undefined
     }
     setBusyId(item._id)
     setError('')
@@ -756,19 +672,218 @@ const StorePayments = () => {
     }
   }
 
-  // Sub Admin: Super Admin's actions; the list holds only their companies.
-  const canMarkPaid = (item) =>
-    profile.role === USER_ROLES.SUPER_ADMIN ||
-    profile.role === USER_ROLES.SUB_ADMIN ||
-    (profile.role === USER_ROLES.ACCOUNTS_USER &&
-      item.paymentMode === 'COMPANY_ACCOUNTS') ||
-    (profile.role === USER_ROLES.MANAGER &&
-      item.paymentMode === 'MANAGER_FUNDS')
+  return { flag, unflag, markPaid, confirmPayment, view }
+}
 
-  const canAccountAction =
-    profile.role === USER_ROLES.ACCOUNTS_USER ||
-    profile.role === USER_ROLES.SUPER_ADMIN ||
-    profile.role === USER_ROLES.SUB_ADMIN
+// Dropdown choices (stores, companies, company tabs) for the filters.
+const fetchFilterOptions = (token) =>
+  axios
+    .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments`, {
+      headers: { Authorization: token },
+      params: { page: 0, limit: 1, withStores: 'true' },
+    })
+    .then((response) => filterOptionsFrom(response.data?.data || {}))
+
+const PageHeading = () => (
+  <div className='pt-1 pb-2 px-2 md:pt-2 md:px-5'>
+    <h1 className='text-2xl font-semibold sm:text-3xl'>Store Payments</h1>
+    <p className='text-gray-600'>
+      Accounts queue and payment confirmation.
+    </p>
+  </div>
+)
+
+const EmailFailureNotice = () => (
+  <div className='m-4 rounded-lg border border-red-300 bg-red-50 p-3 text-red-800'>
+    One or more completed payments have email delivery failures after
+    the configured retries. Open the affected row for recipient and
+    audit details.
+  </div>
+)
+
+// Phones and tablets: cards.
+const PaymentCards = ({ items, loading, actionProps }) => (
+  <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
+    {items.map((item) => (
+      <PaymentCard key={item._id} item={item} {...actionProps} />
+    ))}
+    {!loading && items.length === 0 && (
+      <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
+        No store payment requests found.
+      </p>
+    )}
+  </div>
+)
+
+PaymentCards.propTypes = {
+  items: PropTypes.array.isRequired,
+  loading: PropTypes.bool.isRequired,
+  actionProps: PropTypes.object.isRequired,
+}
+
+// Laptops and desktops: table.
+const PaymentsTable = ({ items, loading, actionProps }) => (
+  <div className='m-2 hidden overflow-x-auto rounded-md border border-gray-300 md:m-5 lg:block'>
+    <table className='w-full'>
+      <PaymentsTableHeader />
+      <tbody>
+        {items.map((item, index) => (
+          <PaymentsRow key={item._id} item={item} index={index} {...actionProps} />
+        ))}
+        {!loading && items.length === 0 && (
+          <tr>
+            <td colSpan='11' className='p-8 text-center text-gray-500'>
+              No store payment requests found.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+)
+
+PaymentsTable.propTypes = PaymentCards.propTypes
+
+const StorePayments = () => {
+  const [sideMenu, setSideMenu] = useState(false)
+  const [items, setItems] = useState([])
+  const [status, setStatus] = useState('')
+  const [statusDrop, setStatusDrop] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState('')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [confirming, setConfirming] = useState(null)
+  const [confirmError, setConfirmError] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const limit = PAGE_SIZE
+  const [total, setTotal] = useState(0)
+  const debouncedSearch = useDebouncedValue(search.trim())
+  const [filters, setFilters] = useState(EMPTY_STORE_PAYMENT_FILTERS)
+  const [filterOptions, setFilterOptions] = useState({})
+  // The list waits for the options, so the first load already uses the tab.
+  const [optionsReady, setOptionsReady] = useState(false)
+  const filterParams = useMemo(() => storePaymentFilterParams(filters), [filters])
+  // Company tab (focus company / other companies) for multi-company users.
+  const [companyTab, setCompanyTab] = useState(FOCUS_TAB)
+  const focusCompany = filterOptions.focusCompany
+  const showCompanyTabs = Boolean(filterOptions.canFilterCompany && focusCompany?.id)
+  const tabOptions = useMemo(
+    () => (showCompanyTabs ? optionsForTab(filterOptions, companyTab, focusCompany.id) : filterOptions),
+    [filterOptions, showCompanyTabs, companyTab, focusCompany]
+  )
+  const changeCompanyTab = (tab) => {
+    setCompanyTab(tab)
+    setFilters((current) => ({ ...current, companyId: '', storeId: '', region: '' }))
+  }
+  // Only the newest list request may update the table.
+  const latestRequest = useRef(0)
+  const token = sessionStorage.getItem('authToken')
+  const profile = JSON.parse(sessionStorage.getItem('profile') || '{}')
+
+  // Search and paging run on the server, over every request the user may see.
+  // The API counts pages from 0; the pager shows them from 1.
+  const load = useCallback(async () => {
+    const requestId = latestRequest.current + 1
+    latestRequest.current = requestId
+    const isStale = () => requestId !== latestRequest.current
+    setLoading(true)
+    try {
+      const response = await axios.get(
+        `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments`,
+        {
+          headers: { Authorization: token },
+          params: listParams({ page, limit, status, debouncedSearch, filterParams, showCompanyTabs, companyTab }),
+        }
+      )
+      if (isStale()) {
+        return
+      }
+      const data = response.data.data
+      const count = data.total || 0
+      const lastPage = Math.max(Math.ceil(count / limit), 1)
+      // The last row of the last page left the list (e.g. after Mark Paid).
+      if (page > lastPage) {
+        setPage(lastPage)
+        return
+      }
+      setItems(data.items || [])
+      setTotal(count)
+      setError('')
+    } catch (requestError) {
+      if (!isStale()) {
+        setError(
+          requestError.response?.data?.message ||
+            'Unable to load store payment requests'
+        )
+      }
+    } finally {
+      if (!isStale()) {
+        setLoading(false)
+      }
+    }
+  }, [status, token, page, limit, debouncedSearch, filterParams, showCompanyTabs, companyTab])
+
+  // A new search or filter starts again from the first page.
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch, filterParams, companyTab])
+
+  // Dropdown choices: stores (with region and company) and, for Super Admin
+  // and Accounts User, companies. Only those the user may see are returned.
+  useEffect(() => {
+    let active = true
+    fetchFilterOptions(token)
+      .then((options) => {
+        if (active) {
+          setFilterOptions(options)
+        }
+      })
+      .catch(() => {
+        // Payment mode and date filters still work without the lists.
+      })
+      .finally(() => {
+        if (active) {
+          setOptionsReady(true)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (optionsReady) {
+      load()
+    }
+  }, [load, optionsReady])
+
+  const { flag, unflag, markPaid, confirmPayment, view } = paymentActions({
+    busyId,
+    setBusyId,
+    setError,
+    setMessage,
+    load,
+    token,
+    confirming,
+    setConfirming,
+    setConfirmError,
+    setSelected,
+  })
+
+  const canMarkPaid = (item) => canMarkPaidFor(profile, item)
+  const canAccountAction = canAccountActionFor(profile)
+  const actionProps = {
+    busyId,
+    canAccountAction,
+    canMarkPaid,
+    onView: view,
+    onFlag: flag,
+    onUnflag: unflag,
+    onMarkPaid: markPaid,
+  }
 
   return (
     <div>
@@ -777,12 +892,7 @@ const StorePayments = () => {
       <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />
 
-      <div className='pt-1 pb-2 px-2 md:pt-2 md:px-5'>
-        <h1 className='text-2xl font-semibold sm:text-3xl'>Store Payments</h1>
-        <p className='text-gray-600'>
-          Accounts queue and payment confirmation.
-        </p>
-      </div>
+      <PageHeading />
 
       {showCompanyTabs && (
         <CompanyTabs focusName={focusCompany.name} value={companyTab} onChange={changeCompanyTab} />
@@ -811,65 +921,13 @@ const StorePayments = () => {
 
       {error && <p className='m-4 text-red-600'>{error}</p>}
       {message && <p className='m-4 text-green-700'>{message}</p>}
-      {items.some((item) => item.notification?.state === 'FAILED') && (
-        <div className='m-4 rounded-lg border border-red-300 bg-red-50 p-3 text-red-800'>
-          One or more completed payments have email delivery failures after
-          the configured retries. Open the affected row for recipient and
-          audit details.
-        </div>
-      )}
+      {items.some((item) => item.notification?.state === 'FAILED') && <EmailFailureNotice />}
 
       {/* Phones and tablets: cards */}
-      <div className='m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden'>
-        {items.map((item) => (
-          <PaymentCard
-            key={item._id}
-            item={item}
-            busyId={busyId}
-            canAccountAction={canAccountAction}
-            canMarkPaid={canMarkPaid}
-            onView={view}
-            onFlag={flag}
-            onUnflag={unflag}
-            onMarkPaid={markPaid}
-          />
-        ))}
-        {!loading && items.length === 0 && (
-          <p className='col-span-full rounded-md border border-gray-300 p-8 text-center text-gray-500'>
-            No store payment requests found.
-          </p>
-        )}
-      </div>
+      <PaymentCards items={items} loading={loading} actionProps={actionProps} />
 
       {/* Laptops and desktops: table */}
-      <div className='m-2 hidden overflow-x-auto rounded-md border border-gray-300 md:m-5 lg:block'>
-        <table className='w-full'>
-          <PaymentsTableHeader />
-          <tbody>
-            {items.map((item, index) => (
-              <PaymentsRow
-                key={item._id}
-                item={item}
-                index={index}
-                busyId={busyId}
-                canAccountAction={canAccountAction}
-                canMarkPaid={canMarkPaid}
-                onView={view}
-                onFlag={flag}
-                onUnflag={unflag}
-                onMarkPaid={markPaid}
-              />
-            ))}
-            {!loading && items.length === 0 && (
-              <tr>
-                <td colSpan='11' className='p-8 text-center text-gray-500'>
-                  No store payment requests found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <PaymentsTable items={items} loading={loading} actionProps={actionProps} />
       <ListPagination
         page={page}
         pageSize={limit}

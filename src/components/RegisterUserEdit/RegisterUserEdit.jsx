@@ -16,7 +16,12 @@ import {
   todayInIndia,
 } from "../ChangeAudit/changeAuditHelpers";
 
-const idOf = (value) => (value && value._id ? String(value._id) : value ? String(value) : "");
+const idOf = (value) => {
+  if (value && value._id) {
+    return String(value._id);
+  }
+  return value ? String(value) : "";
+};
 const MOVE_FIELDS = ["companyId", "storeId", "assignedStores"];
 
 // Form values as first loaded, to compare against when saving.
@@ -162,6 +167,97 @@ const AccountStatusField = ({ active, onChange }) => (
   </div>
 );
 
+// Roles that work across several stores, and roles with no store at all.
+const MULTI_STORE_ROLES = [USER_ROLES.ADMIN_MANAGER, USER_ROLES.MANAGER, USER_ROLES.TECHNICIAN];
+const NO_STORE_ROLES = [
+  USER_ROLES.SUPER_ADMIN,
+  USER_ROLES.SUB_ADMIN,
+  USER_ROLES.COMPANY_ADMIN,
+  USER_ROLES.ACCOUNTS_USER,
+];
+
+// Store fields of the update, by role: assigned stores, one store, or none.
+const addStoreFields = (payload, formData) => {
+  if (MULTI_STORE_ROLES.includes(formData.role)) {
+    payload.assignedStores = formData.assignedStores || [];
+    payload.storeId = "";
+  } else if (!NO_STORE_ROLES.includes(formData.role)) {
+    payload.storeId = formData.storeId || "";
+    payload.assignedStores = [];
+  } else {
+    payload.storeId = "";
+    payload.assignedStores = [];
+  }
+};
+
+// The update sent to the server.
+const buildUpdatePayload = (formData, companyId, includeCompanies) => {
+  const payload = {
+    userID: formData._id,
+    firstName: formData.firstName,
+    lastName: formData.lastName,
+    email: formData.email,
+    phoneNumber: formData.phoneNumber,
+    companyId,
+    grestMember: formData.grestMember,
+    status: formData.status !== false,
+    role: formData.role,
+    city: formData.city,
+    address: formData.address,
+  };
+  // Sub Admin: only Super Admin sees this; the backend checks it again.
+  if (includeCompanies) {
+    payload.assignedCompanies = formData.assignedCompanies;
+  }
+  addStoreFields(payload, formData);
+  return payload;
+};
+
+// Fields shown in the "confirm changes" list, with how each value reads.
+const changeFields = (companyName, storeName) => [
+  ["firstName", "First name"],
+  ["lastName", "Last name"],
+  ["email", "Email"],
+  ["phoneNumber", "Mobile number"],
+  ["companyId", "Company", companyName],
+  ["role", "Role"],
+  ["storeId", "Store", storeName],
+  ["assignedStores", "Assigned stores", (ids) => (ids || []).map(storeName)],
+  ["assignedCompanies", "Sub Admin companies", (ids) => (ids || []).map(companyName)],
+  ["grestMember", "GREST member"],
+  ["status", "Account status", (value) => (value === false ? "Inactive" : "Active")],
+  ["city", "City"],
+  ["address", "Address"],
+];
+
+// Changes that sign the user out: a move, a new role, new Sub Admin
+// companies or a new account status.
+const SESSION_FIELDS = [...MOVE_FIELDS, "role", "assignedCompanies", "status"];
+
+// Whether the pending changes touch any of these fields.
+const changesTouch = (pending, fields) =>
+  Boolean(pending && pending.changes.some((change) => fields.includes(change.field)));
+
+// Full-screen spinner while loading or saving.
+const LoadingOverlay = () => (
+  <div className="fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50">
+    <BeatLoader color="var(--primary-color)" loading size={15} />
+  </div>
+);
+
+const MOVE_WARNING =
+  "The user moves to the new company/store: they get only the new access, " +
+  "and their old leads stay with the old company/store. ";
+
+// Warning in the confirm popup when the change signs the user out.
+const sessionWarning = (endsSession, isMove) => {
+  if (!endsSession) {
+    return undefined;
+  }
+  const movePart = isMove ? MOVE_WARNING : "";
+  return `${movePart}They will be signed out and must sign in again.`;
+};
+
 const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
   const token = sessionStorage.getItem("authToken");
   const LoggedInUser = JSON.parse(sessionStorage.getItem("profile"));
@@ -301,61 +397,8 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
         ? LoggedInUser.companyId
         : formData.companyId;
 
-    const payload = {
-      userID: formData._id,
-      firstName: formData.firstName,
-      lastName: formData.lastName,
-      email: formData.email,
-      phoneNumber: formData.phoneNumber,
-      companyId: finalCompanyId,
-      grestMember: formData.grestMember,
-      status: formData.status !== false,
-      role: formData.role,
-      city: formData.city,
-      address: formData.address,
-    };
-
-    // Sub Admin: only Super Admin sees this; the backend checks it again.
-    if (isSuperAdmin && isSubAdminUser) {
-      payload.assignedCompanies = formData.assignedCompanies;
-    }
-
-    // Add store fields based on role
-    if (
-      formData.role === USER_ROLES.ADMIN_MANAGER ||
-      formData.role === USER_ROLES.MANAGER ||
-      formData.role === USER_ROLES.TECHNICIAN
-    ) {
-      payload.assignedStores = formData.assignedStores || [];
-      payload.storeId = "";
-    } else if (
-      formData.role !== USER_ROLES.SUPER_ADMIN &&
-      formData.role !== USER_ROLES.SUB_ADMIN &&
-      formData.role !== USER_ROLES.COMPANY_ADMIN &&
-      formData.role !== USER_ROLES.ACCOUNTS_USER
-    ) {
-      payload.storeId = formData.storeId || "";
-      payload.assignedStores = [];
-    } else {
-      payload.storeId = "";
-      payload.assignedStores = [];
-    }
-
-    const changes = describeChanges(original, payload, [
-      ["firstName", "First name"],
-      ["lastName", "Last name"],
-      ["email", "Email"],
-      ["phoneNumber", "Mobile number"],
-      ["companyId", "Company", companyName],
-      ["role", "Role"],
-      ["storeId", "Store", storeName],
-      ["assignedStores", "Assigned stores", (ids) => (ids || []).map(storeName)],
-      ["assignedCompanies", "Sub Admin companies", (ids) => (ids || []).map(companyName)],
-      ["grestMember", "GREST member"],
-      ["status", "Account status", (value) => (value === false ? "Inactive" : "Active")],
-      ["city", "City"],
-      ["address", "Address"],
-    ]);
+    const payload = buildUpdatePayload(formData, finalCompanyId, isSuperAdmin && isSubAdminUser);
+    const changes = describeChanges(original, payload, changeFields(companyName, storeName));
     if (!changes.length) {
       setApiMessage("No changes to save");
       return;
@@ -364,15 +407,8 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
     setPending({ payload, changes });
   };
 
-  const pendingIsMove = Boolean(
-    pending && pending.changes.some((change) => MOVE_FIELDS.includes(change.field))
-  );
-  const pendingEndsSession = Boolean(
-    pending &&
-      pending.changes.some((change) =>
-        [...MOVE_FIELDS, "role", "assignedCompanies", "status"].includes(change.field)
-      )
-  );
+  const pendingIsMove = changesTouch(pending, MOVE_FIELDS);
+  const pendingEndsSession = changesTouch(pending, SESSION_FIELDS);
 
   const saveConfirmed = () => {
     const { payload } = pending;
@@ -407,23 +443,11 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
         title={pendingIsMove ? "Confirm moving this user" : "Confirm changes"}
         changes={pending ? pending.changes : []}
         reason={reason.trim()}
-        warning={
-          pendingEndsSession
-            ? `${pendingIsMove ? "The user moves to the new company/store: they get only the new access, and their old leads stay with the old company/store. " : ""}They will be signed out and must sign in again.`
-            : undefined
-        }
+        warning={sessionWarning(pendingEndsSession, pendingIsMove)}
         onConfirm={saveConfirmed}
         onCancel={() => setPending(null)}
       />
-      {isTableLoaded && (
-        <div className="fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50">
-          <BeatLoader
-            color="var(--primary-color)"
-            loading={isTableLoaded}
-            size={15}
-          />
-        </div>
-      )}
+      {isTableLoaded && <LoadingOverlay />}
       <RegisterUserEditForm
         closeHandler={closeHandler}
         submitHandler={submitHandler}
