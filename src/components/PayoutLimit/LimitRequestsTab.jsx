@@ -43,7 +43,7 @@ const ACTION_TEXT = {
 
 // "Store (Company) · ₹amount asked by name" above the approve / reject form.
 const actionSubtitle = (request) => {
-  const company = request.companyName ? ' (' + request.companyName + ')' : ''
+  const company = request.companyName ? ` (${request.companyName})` : ''
   return `${request.storeName}${company} · ${formatInr(request.amount)} asked by ${request.requestedByName || 'store user'}`
 }
 
