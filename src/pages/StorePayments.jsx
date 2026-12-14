@@ -240,6 +240,7 @@ EmailCell.propTypes = {
 const ActionButtons = ({
   item,
   busyId,
+  viewingId,
   canAccountAction,
   canMarkPaid,
   onView,
@@ -248,13 +249,16 @@ const ActionButtons = ({
   onMarkPaid,
   inCard,
 }) => {
+  const isViewing = viewingId === item._id
   const buttons = [
     <button
       key='view'
       onClick={() => onView(item)}
-      className='border border-primary bg-white text-primary px-2 py-1 text-xs font-medium rounded-md'
+      disabled={Boolean(viewingId)}
+      aria-busy={isViewing}
+      className='border border-primary bg-white text-primary px-2 py-1 text-xs font-medium rounded-md disabled:opacity-60 disabled:cursor-wait'
     >
-      View
+      {isViewing ? 'Opening…' : 'View'}
     </button>,
   ]
 
@@ -313,6 +317,7 @@ const ActionButtons = ({
 ActionButtons.propTypes = {
   item: PropTypes.object.isRequired,
   busyId: PropTypes.string.isRequired,
+  viewingId: PropTypes.string,
   canAccountAction: PropTypes.bool.isRequired,
   canMarkPaid: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
@@ -334,6 +339,7 @@ const ActionsCell = (props) => (
 ActionsCell.propTypes = {
   item: PropTypes.object.isRequired,
   busyId: PropTypes.string.isRequired,
+  viewingId: PropTypes.string,
   canAccountAction: PropTypes.bool.isRequired,
   canMarkPaid: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
@@ -348,6 +354,7 @@ const PaymentsRow = ({
   item,
   index,
   busyId,
+  viewingId = '',
   canAccountAction,
   canMarkPaid,
   onView,
@@ -390,6 +397,7 @@ const PaymentsRow = ({
     <ActionsCell
       item={item}
       busyId={busyId}
+      viewingId={viewingId}
       canAccountAction={canAccountAction}
       canMarkPaid={canMarkPaid}
       onView={onView}
@@ -404,6 +412,7 @@ PaymentsRow.propTypes = {
   item: PropTypes.object.isRequired,
   index: PropTypes.number.isRequired,
   busyId: PropTypes.string.isRequired,
+  viewingId: PropTypes.string,
   canAccountAction: PropTypes.bool.isRequired,
   canMarkPaid: PropTypes.func.isRequired,
   onView: PropTypes.func.isRequired,
@@ -597,6 +606,8 @@ const paymentActions = ({
   setConfirming,
   setConfirmError,
   setSelected,
+  viewingRef,
+  setViewingId,
 }) => {
   // Resolves '' when done, the error text when it failed, and nothing when
   // another action is still running.
@@ -660,7 +671,14 @@ const paymentActions = ({
     setConfirming(null)
   }
 
+  // Shows the loader at once and ignores further View clicks until the
+  // details have opened (or failed to load).
   const view = async (item) => {
+    if (viewingRef.current) {
+      return
+    }
+    viewingRef.current = true
+    setViewingId(item._id)
     try {
       const response = await axios.get(
         `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store-payments/${item._id}`,
@@ -669,6 +687,9 @@ const paymentActions = ({
       setSelected(response.data.data)
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Unable to open request')
+    } finally {
+      viewingRef.current = false
+      setViewingId('')
     }
   }
 
@@ -754,6 +775,10 @@ const StorePayments = () => {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [selected, setSelected] = useState(null)
+  // Row whose details are being fetched after View ('' when none). The ref
+  // blocks a second click even before React has re-rendered.
+  const [viewingId, setViewingId] = useState('')
+  const viewingRef = useRef(false)
   const [confirming, setConfirming] = useState(null)
   const [confirmError, setConfirmError] = useState('')
   const [search, setSearch] = useState('')
@@ -871,12 +896,15 @@ const StorePayments = () => {
     setConfirming,
     setConfirmError,
     setSelected,
+    viewingRef,
+    setViewingId,
   })
 
   const canMarkPaid = (item) => canMarkPaidFor(profile, item)
   const canAccountAction = canAccountActionFor(profile)
   const actionProps = {
     busyId,
+    viewingId,
     canAccountAction,
     canMarkPaid,
     onView: view,
@@ -887,7 +915,7 @@ const StorePayments = () => {
 
   return (
     <div>
-      <LoadingOverlay loading={loading} />
+      <LoadingOverlay loading={loading || Boolean(viewingId)} />
 
       <AdminNavbar setsideMenu={setSideMenu} sideMenu={sideMenu} />
       <SideMenu setsideMenu={setSideMenu} sideMenu={sideMenu} />

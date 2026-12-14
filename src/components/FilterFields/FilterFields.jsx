@@ -2,6 +2,7 @@ import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { FaAngleDown } from 'react-icons/fa6'
 import { FiX } from 'react-icons/fi'
+import DateField from '../DateField/DateField'
 
 // Shared, responsive filter controls (Customer Payouts, Store Payments).
 // Same look as the product's other filters (Warehouse & Logistics, search
@@ -49,27 +50,39 @@ SelectFilter.propTypes = {
   allLabel: PropTypes.string.isRequired,
 }
 
+// Date field with a dd-mm-yyyy hint and calendar icon in every browser
+// (mobile Safari shows neither on a plain date input).
+const DateInput = ({ value, ...rest }) => (
+  <DateField
+    value={value}
+    wrapperClassName='flex-1'
+    hintClassName='left-[13px]'
+    className={`${FIELD} ${value ? 'border-primary' : ''}`}
+    {...rest}
+  />
+)
+
+DateInput.propTypes = {
+  value: PropTypes.string.isRequired,
+}
+
 // Takes two grid columns on tablets and up, so both dates fit side by side.
 export const DateRangeFilter = ({ label, from, to, onFrom, onTo }) => (
   <div className='min-w-0 sm:col-span-2'>
     <span className={LABEL_CLASS}>{label}</span>
     <div className='flex items-center gap-2'>
-      <input
-        type='date'
+      <DateInput
         aria-label={`${label} from`}
         value={from}
         max={to || undefined}
         onChange={(event) => onFrom(event.target.value)}
-        className={`${FIELD} min-w-0 flex-1 ${from ? 'border-primary' : ''}`}
       />
       <span className='shrink-0 text-xs text-gray-500'>to</span>
-      <input
-        type='date'
+      <DateInput
         aria-label={`${label} to`}
         value={to}
         min={from || undefined}
         onChange={(event) => onTo(event.target.value)}
-        className={`${FIELD} min-w-0 flex-1 ${to ? 'border-primary' : ''}`}
       />
     </div>
   </div>
