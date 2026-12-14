@@ -43,7 +43,8 @@ const downloadExcel = (dataDown) => {
       Role: item.role,
       'Assigned Stores Count': item.assignedStoreNames?.length || 0,
       'Assigned Stores': item.assignedStoreNames?.join(', ') || 'N/A',
-      'Store Name': item.stores?.storeName,
+      'Store Name':
+        item.stores?.storeName || (item.role === 'Sub Admin' ? SUB_ADMIN_STORES_LABEL : undefined),
       Region: item.stores?.region || item.city,
       Address: item.address,
     }
@@ -499,6 +500,11 @@ const TableFilters = ({
 
 // Companies to show for a user: a Sub Admin's assigned companies (all of
 // them), otherwise the user's own company.
+// A Sub Admin is linked to companies, not stores, and can work with every
+// store of those companies; say so instead of "N/A".
+const SUB_ADMIN_STORES_LABEL = 'All stores of assigned companies'
+const noStoreLabel = (val) => (val?.role === 'Sub Admin' ? SUB_ADMIN_STORES_LABEL : 'N/A')
+
 const userCompanies = (val) => {
   if (val?.role === 'Sub Admin' && val?.assignedCompaniesData?.length > 0) {
     return val.assignedCompaniesData
@@ -600,7 +606,7 @@ const NoStoreRow = ({ val, index, editHandler, deleteConfHandler }) => {
       <td className='p-2 text-sm text-center md:p-3 md:text-base'><CompanyList val={val} field='companyCode' /></td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.role}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'><StatusBadge val={val} /></td>
-      <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
+      <td className='p-2 text-sm text-center md:p-3 md:text-base'>{noStoreLabel(val)}</td>
       {/* No store (e.g. Sub Admin): the user's own city and address. */}
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.city || 'N/A'}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.address || 'N/A'}</td>
@@ -647,7 +653,7 @@ const RegisterUserCard = ({ val, stores, editHandler, deleteConfHandler }) => {
         {stores.length === 0 ? (
           // No store (e.g. Sub Admin): the user's own city and address.
           <>
-            N/A
+            {noStoreLabel(val)}
             {(val?.city || val?.address) && (
               <span className='block text-xs text-gray-500'>
                 {[val?.city, val?.address].filter(Boolean).join(' — ')}

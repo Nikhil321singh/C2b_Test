@@ -1,4 +1,5 @@
 import Select from "react-select";
+import DateField from "./DateField/DateField";
 
 /* -------------------- Constants -------------------- */
 const ERROR_BORDER_CLASS = "border-red-500";
@@ -126,21 +127,27 @@ const ValidityField = ({ formData, handleChange, errors }) => (
   <div className="flex flex-col w-full sm:w-[70%] gap-2">
     <span className="font-medium text-base sm:text-xl">Validity Dates*</span>
     <div className="flex flex-col sm:flex-row gap-4">
-      <input
+      {/* Shared date field: dd-mm-yyyy hint + calendar icon on every browser,
+          including mobile Safari, which shows neither on a plain date input. */}
+      <DateField
         name="validFrom"
-        value={formData.validFrom}
+        aria-label="Valid from"
+        value={formData.validFrom || ""}
         onChange={handleChange}
-        type="date"
-        className={`${INPUT_BASE_CLASS} w-full sm:w-1/2 ${
+        wrapperClassName="w-full sm:w-1/2"
+        hintClassName="left-[10px]"
+        className={`${INPUT_BASE_CLASS} min-h-[46px] ${
           errors.dates ? ERROR_BORDER_CLASS : DEFAULT_BORDER_CLASS
         }`}
       />
-      <input
+      <DateField
         name="validTo"
-        value={formData.validTo}
+        aria-label="Valid to"
+        value={formData.validTo || ""}
         onChange={handleChange}
-        type="date"
-        className={`${INPUT_BASE_CLASS} w-full sm:w-1/2 ${
+        wrapperClassName="w-full sm:w-1/2"
+        hintClassName="left-[10px]"
+        className={`${INPUT_BASE_CLASS} min-h-[46px] ${
           errors.dates ? ERROR_BORDER_CLASS : DEFAULT_BORDER_CLASS
         }`}
       />

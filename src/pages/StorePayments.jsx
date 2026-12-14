@@ -65,6 +65,31 @@ const EMAIL_BADGES = {
   FAILED: BADGE_RED,
 }
 
+// One readable label per email state. A request with no state yet reads
+// "Not Sent"; an unknown state is shown in the same style ("SOME_STATE" ->
+// "Some State") instead of with underscores.
+const EMAIL_LABELS = {
+  NOT_SENT: 'Not Sent',
+  DELIVERED: 'Delivered',
+  FAILED: 'Failed',
+  NOT_REQUIRED: 'Not Required',
+}
+
+const emailLabel = (state) => {
+  if (!state) {
+    return EMAIL_LABELS.NOT_SENT
+  }
+  return (
+    EMAIL_LABELS[state] ||
+    String(state)
+      .toLowerCase()
+      .split('_')
+      .filter(Boolean)
+      .map((word) => word[0].toUpperCase() + word.slice(1))
+      .join(' ')
+  )
+}
+
 const LoadingOverlay = ({ loading }) => {
   if (!loading) {
     return null
@@ -227,7 +252,7 @@ const EmailCell = ({ item }) => (
         EMAIL_BADGES[item.notification?.state] || BADGE_GRAY
       }`}
     >
-      {item.notification?.state || 'NOT SENT'}
+      {emailLabel(item.notification?.state)}
     </span>
   </td>
 )
@@ -441,7 +466,7 @@ const PaymentCard = ({ item, ...actionProps }) => (
             EMAIL_BADGES[item.notification?.state] || BADGE_GRAY
           }`}
         >
-          Email: {item.notification?.state || 'NOT SENT'}
+          Email: {emailLabel(item.notification?.state)}
         </span>
       </>
     }
