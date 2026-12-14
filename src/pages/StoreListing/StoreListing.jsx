@@ -18,6 +18,13 @@ import {
   toDraft,
 } from "../../components/PayoutLimit/payoutLimitHelpers";
 import { todayInIndia } from "../../components/ChangeAudit/changeAuditHelpers";
+import {
+  INDIAN_MOBILE_PATTERN,
+  MOBILE_NUMBER_MESSAGE,
+  blurOnWheel,
+  isValidIndianMobile,
+  toMobileDigits,
+} from "../../utils/formInputs";
 
 const succTextColor = "text-green-500";
 const failTextColor = "text-primary";
@@ -72,7 +79,11 @@ const StoreListing = () => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    const newValue = type === "checkbox" ? checked : value;
+    let newValue = type === "checkbox" ? checked : value;
+    // Contact number: digits only (no "-", "e", "+" or spaces).
+    if (name === "contactNumber") {
+      newValue = toMobileDigits(value);
+    }
 
     setFormData({
       ...formData,
@@ -85,6 +96,12 @@ const StoreListing = () => {
 
     if (!formData.companyId) {
       setErrMsg("Please select a company");
+      setFailBox(true);
+      return;
+    }
+
+    if (!isValidIndianMobile(formData.contactNumber)) {
+      setErrMsg(MOBILE_NUMBER_MESSAGE);
       setFailBox(true);
       return;
     }
@@ -283,19 +300,31 @@ const FormField = ({
   onChange,
   required = false,
   minLength,
+  error = "",
+  ...inputProps
 }) => (
   <div className="flex flex-col gap-2 w-full md:w-[70%]">
-    <span className="text-base font-medium sm:text-xl">{label}</span>
+    <label htmlFor={id} className="text-base font-medium sm:text-xl">{label}</label>
     <input
       id={id}
       minLength={minLength}
       name={name}
       value={value}
       onChange={onChange}
-      className="w-full border-2 px-2 py-2 rounded-lg outline-none"
+      className={`w-full border-2 px-2 py-2 rounded-lg outline-none ${
+        error ? "border-red-500" : ""
+      }`}
       type={type}
       required={required}
+      aria-invalid={Boolean(error)}
+      aria-describedby={error ? `${id}-error` : undefined}
+      {...inputProps}
     />
+    {error && (
+      <p id={`${id}-error`} className="text-sm text-red-500">
+        {error}
+      </p>
+    )}
   </div>
 );
 
@@ -308,6 +337,7 @@ FormField.propTypes = {
   onChange: PropTypes.func.isRequired,
   required: PropTypes.bool,
   minLength: PropTypes.number,
+  error: PropTypes.string,
 };
 
 const PayoutSettingsSection = ({ formData, setFormData }) => {
@@ -367,6 +397,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           type="number"
           min="0"
           step="0.01"
+          onWheel={blurOnWheel}
           value={formData.payoutSettings.payoutCeiling}
           onChange={(event) => updatePayout("payoutCeiling", event.target.value)}
         />
@@ -384,6 +415,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           type="number"
           min="0"
           step="0.01"
+          onWheel={blurOnWheel}
           value={formData.payoutSettings.approvalThreshold}
           onChange={(event) =>
             updatePayout("approvalThreshold", event.target.value)
@@ -405,6 +437,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           type="number"
           min="5"
           max="1440"
+          onWheel={blurOnWheel}
           value={formData.payoutSettings.customerLinkExpiryMinutes}
           onChange={(event) =>
             updatePayout("customerLinkExpiryMinutes", event.target.value)
@@ -459,9 +492,26 @@ const StoreListingForm = ({
       label="Contact Number*"
       name="contactNumber"
       value={formData.contactNumber}
-      onChange={handleChange}
-      type="number"
-      minLength={10}
+      onChange={(event) => {
+        event.target.setCustomValidity("");
+        handleChange(event);
+      }}
+      onInvalid={(event) =>
+        event.target.setCustomValidity(MOBILE_NUMBER_MESSAGE)
+      }
+      // Text field, not type="number": the mouse wheel and arrow keys cannot
+      // change it, and "-", "e" or "." are not accepted.
+      type="tel"
+      inputMode="numeric"
+      autoComplete="tel"
+      pattern={INDIAN_MOBILE_PATTERN}
+      title={MOBILE_NUMBER_MESSAGE}
+      placeholder="10-digit mobile number"
+      error={
+        formData.contactNumber && !isValidIndianMobile(formData.contactNumber)
+          ? MOBILE_NUMBER_MESSAGE
+          : ""
+      }
       required
     />
     <FormField
@@ -475,7 +525,7 @@ const StoreListingForm = ({
     />
     <FormField
       id="address"
-      label="Adddress*"
+      label="Address*"
       name="address"
       value={formData.address}
       onChange={handleChange}
