@@ -16,12 +16,35 @@ import {
   todayInIndia,
 } from "../ChangeAudit/changeAuditHelpers";
 
+// Id text of a value that may be an id string, a populated document
+// ({ _id }), an extended-JSON id ({ $oid }) or a serialised ObjectId
+// ({ buffer: {0..11} }). Never returns "[object Object]": an object that is
+// none of these gives "".
 const idOf = (value) => {
-  if (value && value._id) {
-    return String(value._id);
+  if (!value) {
+    return "";
   }
-  return value ? String(value) : "";
+  if (typeof value !== "object") {
+    return String(value);
+  }
+  if (value._id) {
+    return idOf(value._id);
+  }
+  if (value.$oid) {
+    return String(value.$oid);
+  }
+  if (typeof value.toHexString === "function") {
+    return value.toHexString();
+  }
+  const bytes = value.buffer && typeof value.buffer === "object" ? Object.values(value.buffer) : [];
+  if (bytes.length === 12) {
+    return bytes.map((byte) => Number(byte).toString(16).padStart(2, "0")).join("");
+  }
+  return "";
 };
+
+// Ids as unique, non-empty strings.
+const uniqueIds = (values) => [...new Set((values || []).map(idOf).filter(Boolean))];
 const MOVE_FIELDS = ["companyId", "storeId", "assignedStores"];
 
 // Form values as first loaded, to compare against when saving.
@@ -37,7 +60,13 @@ const initialFormData = (userData) => {
   initialData.assignedStores = initialData.assignedStores.map(idOf).filter(Boolean);
   initialData.storeId = idOf(initialData.storeId);
   initialData.companyId = idOf(initialData.companyId);
-  initialData.assignedCompanies = (initialData.assignedCompanies || []).map(idOf);
+  // Sub Admin companies: like assignedStores, read the ids from the looked-up
+  // companies when the API sent them (the raw id list can arrive as objects).
+  initialData.assignedCompanies = uniqueIds(
+    Array.isArray(initialData.assignedCompaniesData) && initialData.assignedCompaniesData.length
+      ? initialData.assignedCompaniesData
+      : initialData.assignedCompanies
+  );
   initialData.grestMember = Boolean(initialData.grestMember);
   // Every user is active unless turned off (older users have no status).
   initialData.status = initialData.status !== false;
@@ -207,7 +236,7 @@ const buildUpdatePayload = (formData, companyId, includeCompanies) => {
   };
   // Sub Admin: only Super Admin sees this; the backend checks it again.
   if (includeCompanies) {
-    payload.assignedCompanies = formData.assignedCompanies;
+    payload.assignedCompanies = uniqueIds(formData.assignedCompanies);
   }
   addStoreFields(payload, formData);
   return payload;
@@ -373,9 +402,14 @@ const RegisterUserEdit = ({ userData, setEditBoxOpen, setEditSuccess }) => {
   };
 
   const storeName = (id) => knownStores.current.get(String(id)) || id;
+  // Company name for an id: from the company list, else from the user's own
+  // assigned companies (if the list has not loaded), else the id itself.
   const companyName = (id) => {
-    const company = companyData.find((item) => String(item._id) === String(id));
-    return company ? company.name : id;
+    const key = idOf(id);
+    const company =
+      companyData.find((item) => idOf(item._id) === key) ||
+      (userData.assignedCompaniesData || []).find((item) => idOf(item._id) === key);
+    return company?.name || key || "—";
   };
 
   const submitHandler = (event) => {

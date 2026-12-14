@@ -435,6 +435,7 @@ const UserForm = ({
   companies = [],
   stores = [],
   setFormData,
+  submitting = false,
 }) => {
   const [showUserPassword, setShowUserPassword] = useState(false)
   const [showStoreDropdown, setShowStoreDropdown] = useState(false)
@@ -524,9 +525,11 @@ const UserForm = ({
       <div className='mt-8'>
         <button
           type='submit'
-          className='font-medium text-sm text-white p-3 rounded bg-primary'
+          disabled={submitting}
+          aria-busy={submitting}
+          className='font-medium text-sm text-white p-3 rounded bg-primary disabled:opacity-60 disabled:cursor-wait'
         >
-          Submit Form
+          {submitting ? 'Submitting…' : 'Submit Form'}
         </button>
       </div>
     </form>

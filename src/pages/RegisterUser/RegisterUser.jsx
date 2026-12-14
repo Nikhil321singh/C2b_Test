@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { BeatLoader } from 'react-spinners'
@@ -136,6 +136,10 @@ const RegisterUser = () => {
   const { storeData, loading } = useStoreData(isSuperAdmin, setFormData)
 
   const [errMsg, setErrMsg] = useState('')
+  // True while the new user is being saved: shows the loader and disables
+  // Submit. The ref also blocks a second click before React re-renders.
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   usePasswordValidation(formData.password, setPasswordValid, setErrMsg)
 
   useEffect(() => {
@@ -203,6 +207,11 @@ const RegisterUser = () => {
       return
     }
 
+    if (submittingRef.current) {
+      return
+    }
+    submittingRef.current = true
+    setSubmitting(true)
     try {
       const payload = buildRegisterUserPayload(
         formData,
@@ -228,6 +237,9 @@ const RegisterUser = () => {
         success: false,
         msg: error.response?.data?.msg || 'Failed to add new user',
       })
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
     }
   }
 
@@ -243,7 +255,7 @@ const RegisterUser = () => {
         onClose={() => setModal((m) => ({ ...m, bulk: false }))}
       />
 
-      {loading && (
+      {(loading || submitting) && (
         <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
           <BeatLoader color='var(--primary-color)' size={15} />
         </div>
@@ -290,6 +302,7 @@ const RegisterUser = () => {
           <UserForm
             formData={formData}
             submitHandler={submitHandler}
+            submitting={submitting}
             handleChange={handleChange}
             storeData={storeData}
             isSuperAdmin={isSuperAdmin}
