@@ -72,6 +72,11 @@ const useStoreData = (token, curPage, companyFilter, searchValue) => {
   const [isTableLoaded, setIsTableLoaded] = useState(false);
   const [errMsg, setErrMsg] = useState("");
   const [failBox, setFailBox] = useState(false);
+  // True once the first list response (or error) has arrived, so the
+  // "No stores found" message never flashes before the first load finishes.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  // The search text the rows on screen were fetched for ("" = plain listing).
+  const [appliedSearch, setAppliedSearch] = useState("");
 
   const getData = () => {
     setIsTableLoaded(true);
@@ -89,13 +94,16 @@ const useStoreData = (token, curPage, companyFilter, searchValue) => {
     axios
       .request(config)
       .then((response) => {
-        setData(response.data.result);
+        setData(response.data.result || []);
+        setAppliedSearch("");
         setIsTableLoaded(false);
+        setHasLoaded(true);
       })
       .catch(() => {
         setErrMsg("Failed to load data");
         setFailBox(true);
         setIsTableLoaded(false);
+        setHasLoaded(true);
       });
   };
 
@@ -115,31 +123,40 @@ const useStoreData = (token, curPage, companyFilter, searchValue) => {
       });
   };
 
+  // Searches store name, email, unique ID and region (matched on the server,
+  // case-insensitive). Leading/trailing spaces are ignored.
   const getDataBySearch = () => {
-    setIsTableLoaded(true);
-    if (searchValue === "") {
-      setIsTableLoaded(false);
+    const term = searchValue.trim();
+    if (term === "") {
       setErrMsg("Search Box is empty");
       setFailBox(true);
       return;
     }
+    setIsTableLoaded(true);
+    const params = { page: 0, limit: 999, search: term };
+    if (companyFilter) {
+      params.companyId = companyFilter;
+    }
     const config = {
       method: "get",
-      url: `${
-        import.meta.env.VITE_REACT_APP_ENDPOINT
-      }/api/store/findAll?page=${0}&limit=999&search=${searchValue}`,
+      url: `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store/findAll`,
+      // axios URL-encodes params, so "@", "+", "&" or "#" reach the server intact.
+      params,
       headers: { Authorization: token },
     };
     axios
       .request(config)
       .then((response) => {
-        setData(response.data.result);
+        setData(response.data.result || []);
+        setAppliedSearch(term);
         setIsTableLoaded(false);
+        setHasLoaded(true);
       })
       .catch(() => {
         setErrMsg("Failed to load data");
         setFailBox(true);
         setIsTableLoaded(false);
+        setHasLoaded(true);
       });
   };
 
@@ -162,6 +179,8 @@ const useStoreData = (token, curPage, companyFilter, searchValue) => {
     setFailBox,
     getData,
     getDataBySearch,
+    hasLoaded,
+    appliedSearch,
   };
 };
 
@@ -192,7 +211,7 @@ const useStoreOperations = (searchValue, getData, getDataBySearch) => {
 
   useEffect(() => {
     if (editSuccess) {
-      if (searchValue === "") {
+      if (searchValue.trim() === "") {
         getData();
       } else {
         getDataBySearch();
@@ -298,6 +317,9 @@ const StoreListingTable = () => {
             >
               <input
                 onChange={(e) => setSearchValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") storeData.getDataBySearch();
+                }}
                 className="text-sm w-full min-w-0"
                 type="text"
                 placeholder="Search Store Name/Email/Id/Region"
@@ -337,6 +359,8 @@ const StoreListingTable = () => {
       <StoreTable
         data={storeData.data}
         searchValue={searchValue}
+        appliedSearch={storeData.appliedSearch}
+        showEmpty={storeData.hasLoaded && !storeData.isTableLoaded}
         curPage={curPage}
         setCurPage={setCurPage}
         setIsTableLoaded={storeData.setIsTableLoaded}
@@ -376,7 +400,7 @@ const useStoreDelete = (params) => {
     axios
       .request(config)
       .then((response) => {
-        if (searchValue === "") {
+        if (searchValue.trim() === "") {
           getData();
         } else {
           getDataBySearch();
@@ -549,9 +573,13 @@ const ExtComps = ({
   );
 };
 
+const STORE_TABLE_COLUMNS = 15;
+
 const StoreTable = ({
   data,
   searchValue,
+  appliedSearch,
+  showEmpty,
   curPage,
   setCurPage,
   setIsTableLoaded,
@@ -578,9 +606,22 @@ const StoreTable = ({
     }
   };
 
+  const isEmpty = showEmpty && data.length === 0;
+  const emptyMessage = appliedSearch
+    ? `No stores found for "${appliedSearch}"`
+    : "No stores found";
+
   return (
     <div className={`${styles.pd_cont}`}>
       {/* Phones and tablets: cards */}
+      {isEmpty && (
+        <p
+          className="m-2 md:m-5 p-6 text-center text-slate-500 bg-white border border-primary rounded lg:hidden"
+          role="status"
+        >
+          {emptyMessage}
+        </p>
+      )}
       <div className="m-2 grid grid-cols-1 gap-3 md:m-5 md:grid-cols-2 lg:hidden">
         {data.map((val, index) => (
           <DataCard
@@ -659,6 +700,17 @@ const StoreTable = ({
             </tr>
           </thead>
           <tbody>
+            {isEmpty && (
+              <tr>
+                <td
+                  colSpan={STORE_TABLE_COLUMNS}
+                  className="p-6 text-center text-slate-500 text-base"
+                  role="status"
+                >
+                  {emptyMessage}
+                </td>
+              </tr>
+            )}
             {data.map((val, index) => (
               <tr key={index} className={index % 2 === 0 ? "bg-gray-200" : ""}>
                 <td className="text-sm p-2 text-center md:p-3 md:text-base">
