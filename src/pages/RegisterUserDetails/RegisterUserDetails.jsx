@@ -38,13 +38,13 @@ const downloadExcel = (dataDown) => {
       'User Email': item.email,
       'Phone Number': item.phoneNumber,
       [`${import.meta.env.VITE_WEBSITE_TITLE} Member`]: item.grestMember,
-      'Company Name': item.companyData?.name || 'N/A',
-      'Company Code': item.companyData?.companyCode || 'N/A',
+      'Company Name': companyText(item, 'name'),
+      'Company Code': companyText(item, 'companyCode'),
       Role: item.role,
       'Assigned Stores Count': item.assignedStoreNames?.length || 0,
       'Assigned Stores': item.assignedStoreNames?.join(', ') || 'N/A',
       'Store Name': item.stores?.storeName,
-      Region: item.stores?.region,
+      Region: item.stores?.region || item.city,
       Address: item.address,
     }
   })
@@ -497,6 +497,42 @@ const TableFilters = ({
   )
 }
 
+// Companies to show for a user: a Sub Admin's assigned companies (all of
+// them), otherwise the user's own company.
+const userCompanies = (val) => {
+  if (val?.role === 'Sub Admin' && val?.assignedCompaniesData?.length > 0) {
+    return val.assignedCompaniesData
+  }
+  return val?.companyData ? [val.companyData] : []
+}
+
+// One field ('name' or 'companyCode') of every company, without blanks.
+const companyValues = (val, field) =>
+  userCompanies(val)
+    .map((company) => company?.[field])
+    .filter(Boolean)
+
+// For the Excel export: "Alpha Co, Beta Co".
+const companyText = (val, field) => companyValues(val, field).join(', ') || 'N/A'
+
+// For the table and cards: one line per company.
+const CompanyList = ({ val, field }) => {
+  const values = companyValues(val, field)
+  if (values.length === 0) {
+    return 'N/A'
+  }
+  if (values.length === 1) {
+    return values[0]
+  }
+  return (
+    <ul className='space-y-1'>
+      {values.map((value, index) => (
+        <li key={`${value}-${index}`}>{value}</li>
+      ))}
+    </ul>
+  )
+}
+
 const getStores = (val) => {
   if (val?.assignedStoresData?.length > 0) {
     return val.assignedStoresData
@@ -534,8 +570,8 @@ const UserRow = ({ val, index, store, stores, sIdx, editHandler, deleteConfHandl
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{`${val?.firstName} ${val?.lastName || ''}`}</td>
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{val?.email}</td>
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{val?.phoneNumber}</td>
-          <td rowSpan={stores.length} className='p-2 min-w-[200px] text-sm text-center md:p-3 md:text-base align-middle'>{val?.companyData?.name || 'N/A'}</td>
-          <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{val?.companyData?.companyCode || 'N/A'}</td>
+          <td rowSpan={stores.length} className='p-2 min-w-[200px] text-sm text-center md:p-3 md:text-base align-middle'><CompanyList val={val} field='name' /></td>
+          <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'><CompanyList val={val} field='companyCode' /></td>
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'>{val?.role}</td>
           <td rowSpan={stores.length} className='p-2 text-sm text-center md:p-3 md:text-base align-middle'><StatusBadge val={val} /></td>
         </>
@@ -560,13 +596,14 @@ const NoStoreRow = ({ val, index, editHandler, deleteConfHandler }) => {
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{`${val?.firstName} ${val?.lastName || ''}`}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.email}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.phoneNumber}</td>
-      <td className='p-2 min-w-[200px] text-sm text-center md:p-3 md:text-base'>{val?.companyData?.name || 'N/A'}</td>
-      <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.companyData?.companyCode || 'N/A'}</td>
+      <td className='p-2 min-w-[200px] text-sm text-center md:p-3 md:text-base'><CompanyList val={val} field='name' /></td>
+      <td className='p-2 text-sm text-center md:p-3 md:text-base'><CompanyList val={val} field='companyCode' /></td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.role}</td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'><StatusBadge val={val} /></td>
       <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
-      <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
-      <td className='p-2 text-sm text-center md:p-3 md:text-base'>N/A</td>
+      {/* No store (e.g. Sub Admin): the user's own city and address. */}
+      <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.city || 'N/A'}</td>
+      <td className='p-2 text-sm text-center md:p-3 md:text-base'>{val?.address || 'N/A'}</td>
     </tr>
   )
 }
@@ -602,13 +639,21 @@ const RegisterUserCard = ({ val, stores, editHandler, deleteConfHandler }) => {
       }
     >
       <CardField label='Phone'>{val?.phoneNumber}</CardField>
-      <CardField label='Company'>{val?.companyData?.name || 'N/A'}</CardField>
+      <CardField label='Company'><CompanyList val={val} field='name' /></CardField>
       <CardField label='Company code'>
-        {val?.companyData?.companyCode || 'N/A'}
+        <CompanyList val={val} field='companyCode' />
       </CardField>
       <CardField label='Store' wide>
         {stores.length === 0 ? (
-          'N/A'
+          // No store (e.g. Sub Admin): the user's own city and address.
+          <>
+            N/A
+            {(val?.city || val?.address) && (
+              <span className='block text-xs text-gray-500'>
+                {[val?.city, val?.address].filter(Boolean).join(' — ')}
+              </span>
+            )}
+          </>
         ) : (
           <ul className='space-y-1'>
             {stores.map((store, sIdx) => (
