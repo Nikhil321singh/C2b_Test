@@ -107,12 +107,14 @@ export default SideMenu
 // Slide-in side menu panel; slides fully off-screen (by its own width) when
 // closed. Wide enough on tablets/laptops for every label to sit on one line.
 const MENU_PANEL_CLASS =
-  'menu fixed left-0 top-0 h-full w-[85vw] max-w-[300px] md:w-[280px] lg:w-[300px] bg-slate-300 z-50 ' +
+  'menu fixed left-0 top-0 h-full w-[85vw] max-w-[295px] md:w-[275px] lg:w-[295px] bg-slate-300 z-50 ' +
   'flex flex-col overflow-y-auto overscroll-contain transition-all duration-950 ease-in '
 
-// Panel and list shared by every role's menu. The close button lives inside
-// the panel (sticky, so it stays visible while the list scrolls) and sits
-// inside the content box, so it never touches the scrollbar.
+// Panel and list shared by every role's menu. The close button sits in the
+// top-right corner (16px from the top and right, inside the content box, so
+// it never touches the scrollbar). It is held by a zero-height sticky strip:
+// it stays visible while the list scrolls but takes no room, so the first
+// item starts at the top, level with the button, with no empty band above.
 const MenuPanel = ({ sideMenu, setsideMenu, children }) => (
   <div
     className={`${MENU_PANEL_CLASS}${
@@ -120,18 +122,18 @@ const MenuPanel = ({ sideMenu, setsideMenu, children }) => (
     }`}
     aria-hidden={!sideMenu}
   >
-    <div className='sticky top-0 z-10 flex justify-end bg-slate-300 px-4 pt-4 pb-2'>
+    <div className='sticky top-0 z-10 h-0'>
       <button
         type='button'
         aria-label='Close menu'
         onClick={() => setsideMenu(false)}
         tabIndex={sideMenu ? 0 : -1}
-        className='flex items-center justify-center w-9 h-9 rounded-md text-black hover:bg-slate-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-600'
+        className='absolute top-4 right-4 flex items-center justify-center w-9 h-9 rounded-md bg-slate-300 text-black hover:bg-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-600'
       >
         <IoClose size={26} />
       </button>
     </div>
-    <ul className='list-none flex flex-col px-6 pt-2 pb-10 justify-start gap-[1.5vh] lg:gap-[2vh] w-full'>
+    <ul className='list-none flex flex-col px-6 pt-5 pb-10 justify-start gap-[1.5vh] lg:gap-[2vh] w-full'>
       {children}
     </ul>
   </div>
