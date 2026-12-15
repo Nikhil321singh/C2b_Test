@@ -39,6 +39,18 @@ const OpenRequestNote = ({ open }) => {
 
 OpenRequestNote.propTypes = { open: PropTypes.object.isRequired }
 
+// Shown instead of the amounts when they do not apply to the store.
+const StoreNotice = ({ storeName, children }) => (
+  <div className='rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500'>
+    <p>{children}</p>
+    {storeName && <p className='mt-1 text-xs'>{storeName}</p>}
+  </div>
+)
+
+StoreNotice.propTypes = { storeName: PropTypes.string, children: PropTypes.node }
+
+const NO_LIMIT_TEXT = 'No payout limit is set for your store, so sales are not limited.'
+
 // One store's limit, as a Sale User sees it.
 const StoreLimitCard = ({ store, onRequest }) => {
   const status = limitStatus(store)
@@ -94,6 +106,7 @@ StoreLimitCard.propTypes = { store: PropTypes.object.isRequired, onRequest: Prop
 
 const MyStoreLimit = ({ reloadKey, onRequestRaised }) => {
   const [stores, setStores] = useState([])
+  const [payoutOffStores, setPayoutOffStores] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [requestFor, setRequestFor] = useState(null)
@@ -107,7 +120,10 @@ const MyStoreLimit = ({ reloadKey, onRequestRaised }) => {
         headers: { Authorization: token },
         params: { page: 1, limit: 10 },
       })
-      setStores(response.data?.data?.items || [])
+      const payoutOff = response.data?.data?.payoutOffStores || []
+      const payoutOffIds = new Set(payoutOff.map((store) => store.storeId))
+      setPayoutOffStores(payoutOff)
+      setStores((response.data?.data?.items || []).filter((store) => !payoutOffIds.has(store.storeId)))
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Could not load your store limit')
     } finally {
@@ -121,20 +137,31 @@ const MyStoreLimit = ({ reloadKey, onRequestRaised }) => {
 
   return (
     <div className='flex flex-col gap-4'>
-      {loading && stores.length === 0 && (
+      {loading && stores.length === 0 && payoutOffStores.length === 0 && (
         <div className='flex justify-center rounded-xl border border-gray-200 bg-white py-10'>
           <BeatLoader color='var(--primary-color)' size={12} />
         </div>
       )}
       {error && <p className='text-sm text-red-600'>{error}</p>}
-      {!loading && !error && stores.length === 0 && (
-        <p className='rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500'>
-          No payout limit is set for your store, so sales are not limited.
-        </p>
+      {!loading && !error && stores.length === 0 && payoutOffStores.length === 0 && (
+        <StoreNotice>{NO_LIMIT_TEXT}</StoreNotice>
       )}
-      {stores.map((store) => (
-        <StoreLimitCard key={store.storeId} store={store} onRequest={setRequestFor} />
+      {payoutOffStores.map((store) => (
+        <StoreNotice key={store.storeId} storeName={store.storeName}>
+          Customer payout is not enabled for your store.
+        </StoreNotice>
       ))}
+      {/* A limit that is turned off may still have a saved amount; it does
+          not apply, so it is not shown. */}
+      {stores.map((store) =>
+        store.enabled ? (
+          <StoreLimitCard key={store.storeId} store={store} onRequest={setRequestFor} />
+        ) : (
+          <StoreNotice key={store.storeId} storeName={store.storeName}>
+            {NO_LIMIT_TEXT}
+          </StoreNotice>
+        ),
+      )}
       {requestFor && (
         <RequestLimitModal
           store={requestFor}
