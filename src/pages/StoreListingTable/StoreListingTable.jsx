@@ -112,6 +112,8 @@ const useStoreData = (token, curPage, companyFilter, searchValue) => {
       method: "get",
       url: `${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/company/findAll`,
       headers: { Authorization: token },
+      // The API returns only 10 companies unless a limit is sent.
+      params: { limit: 1000 },
     };
     axios
       .request(config)
