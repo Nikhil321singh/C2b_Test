@@ -63,7 +63,7 @@ export const addModel = (formData) =>
   axiosInstance.post('/api/brands/add-model', formData)
 
 export const updateModel = (id, formData) =>
-  axiosInstance.put(`/api/brands/model/${id}`, formData)
+  axiosInstance.post(`/api/brands/model/${id}`, formData)
 
 export default {
   MODEL_PHOTO_KEYS,
