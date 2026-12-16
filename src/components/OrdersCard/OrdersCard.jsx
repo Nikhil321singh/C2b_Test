@@ -35,6 +35,15 @@ const SALE_USER = 'Sale User'
 const WATCH = 'Watch'
 const CTG1 = 'CTG1'
 const DEFAULT_ORDER_STATUS = AVAILABLE_FOR_PICKUP
+// Cancelled, completed and in-payment orders can no longer be changed here.
+const FINAL_ORDER_STATUSES = new Set([
+  CANCELLED,
+  'Completed',
+  'Payment Pending',
+  'Payment Requested',
+  'Flagged',
+  'Payment Done',
+])
 const noop = () => undefined
 
 const statusBadgeClass = (status) => {
@@ -727,7 +736,9 @@ const OrdersCard = ({
   const authToken = sessionStorage.getItem('authToken')
   const currentStatus = itemData?.status || DEFAULT_ORDER_STATUS
   const canChangeStatus =
-    isSalesUser && title === ORDER_COMPLETED && currentStatus !== CANCELLED
+    isSalesUser &&
+    title === ORDER_COMPLETED &&
+    !FINAL_ORDER_STATUSES.has(currentStatus)
 
   const {
     statusToast,

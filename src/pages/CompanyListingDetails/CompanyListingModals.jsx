@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 import { AiOutlineFile } from 'react-icons/ai'
 import { generateExcelFile } from '../../utils/excelHelper'
 import { PRICE_SHEET_HEADERS } from '../../utils/priceSheetSample'
+import { USER_ROLES } from '../../constants/roleConstants'
 import styles from './CompanyListingDetails.module.css'
 import StatusModal from './StatusModal'
 
@@ -135,6 +136,10 @@ const CompanyListingModals = ({
   const [uploadProgress, setUploadProgress] = useState(0)
   const [isSampleDownloading, setIsSampleDownloading] = useState(false)
   const sampleDownloadInFlightRef = useRef(false)
+  // The filled price sheet is for Super Admin only; others get the blank one.
+  const isSuperAdmin =
+    JSON.parse(sessionStorage.getItem('profile') || 'null')?.role ===
+    USER_ROLES.SUPER_ADMIN
 
   const handleSampleDownload = async (category) => {
     if (
@@ -325,7 +330,7 @@ const CompanyListingModals = ({
         onSubmit={(file, category) =>
           handlePriceSheetUpload(file, category, priceSheetUploadDeps)
         }
-        onDownloadSample={handleSampleDownload}
+        onDownloadSample={isSuperAdmin ? handleSampleDownload : undefined}
         isSampleDownloading={isSampleDownloading}
         categories={categories}
         title='Company Price Sheet Upload'

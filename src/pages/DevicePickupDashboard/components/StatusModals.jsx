@@ -5,6 +5,9 @@ import styles from '../DevicePickupDashboard.module.css'
 const buttonStyles = 'bg-primary text-white'
 const disabledButtonStyles = 'opacity-50 cursor-not-allowed'
 const updateStatusError = 'Failed to update status'
+// Shows the server's reason (for example "Cancelled leads cannot be updated").
+const getStatusError = (error) =>
+  error?.response?.data?.message || updateStatusError
 const failTextColor = 'text-primary'
 
 export const CancelModal = ({
@@ -65,9 +68,9 @@ export const CancelModal = ({
       })
       .catch((error) => {
         setIsTableLoaded(false)
-        setErrorMsg(updateStatusError)
+        setErrorMsg(getStatusError(error))
         setFailMode(true)
-        onError?.(updateStatusError)
+        onError?.(getStatusError(error))
       })
       .finally(() => setSubmitting(false))
     setShowCancelModal(false)
@@ -165,9 +168,9 @@ export const HoldModal = ({
       })
       .catch((error) => {
         setIsTableLoaded(false)
-        setErrorMsg(updateStatusError)
+        setErrorMsg(getStatusError(error))
         setFailMode(true)
-        onError?.(updateStatusError)
+        onError?.(getStatusError(error))
       })
       .finally(() => setSubmitting(false))
     setShowHoldModal(false)
@@ -251,7 +254,7 @@ export const QCDoneModal = ({
       })
       .catch((error) => {
         setIsTableLoaded(false)
-        setErrorMsg(updateStatusError)
+        setErrorMsg(getStatusError(error))
         setFailMode(true)
       })
     setShowQCDoneModal(false)
@@ -332,9 +335,9 @@ export const AvailableForPickupModal = ({
       })
       .catch((error) => {
         setIsTableLoaded(false)
-        setErrorMsg(updateStatusError)
+        setErrorMsg(getStatusError(error))
         setFailMode(true)
-        onError?.(updateStatusError)
+        onError?.(getStatusError(error))
       })
     setShowAvailableForPickupModal(false)
     setAvailableForPickupReason('')
@@ -419,11 +422,11 @@ export const ReholdModal = ({
         setSuccessMod(true)
         onSuccess?.('Successfully moved lead back to Available For Pickup')
       })
-      .catch(() => {
+      .catch((error) => {
         setIsTableLoaded(false)
-        setErrorMsg(updateStatusError)
+        setErrorMsg(getStatusError(error))
         setFailMode(true)
-        onError?.(updateStatusError)
+        onError?.(getStatusError(error))
       })
       .finally(() => setSubmitting(false))
     setShowReholdModal(false)
@@ -504,7 +507,7 @@ export const PendingInQCModal = ({
       })
       .catch((error) => {
         setIsTableLoaded(false)
-        setErrorMsg(updateStatusError)
+        setErrorMsg(getStatusError(error))
         setFailMode(true)
       })
     setShowPendingInQCModal(false)
