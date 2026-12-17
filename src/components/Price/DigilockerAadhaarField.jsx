@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import PropTypes from 'prop-types'
 import { toast } from 'react-hot-toast'
 import {
   initiateDigiLockerSession,
@@ -7,12 +8,29 @@ import {
   downloadDigiLockerXml,
   DIGILOCKER_REDIRECT_URL,
 } from '../../services/digilockerAadhaarService'
+import {
+  initiateSurepass,
+  completeSurepass,
+  clearSurepassSession,
+  isAwaitingSurepass,
+  isSurepassEnabled,
+  SUREPASS_SESSION_KEYS,
+} from '../../services/surepassAadhaarService'
 import ConsentCheckbox from '../ConsentCheckbox'
 import { AADHAR_LENGTH } from '../../constants/priceConstants'
 
 const DISABLED_BTN = 'bg-gray-400 cursor-not-allowed'
 const PINK = 'bg-primary'
 const GREEN = 'bg-green-500 cursor-not-allowed'
+
+// Which provider produced a real (non-manual) verification. Both provider
+// buttons share the single isVerified flag, so this lets each button show
+// the right label instead of both claiming "Verified".
+const PROVIDER_DIGILOCKER = 'DIGILOCKER'
+const PROVIDER_SUREPASS = 'SUREPASS'
+
+const AADHAAR_CONSENT_ERROR = 'Please provide consent for Aadhaar collection'
+const AADHAAR_VERIFIED_MSG = 'Aadhaar verified successfully!'
 
 const decodeJwtPayload = (token) => {
   try {
@@ -31,52 +49,23 @@ const decodeJwtPayload = (token) => {
   }
 }
 
-const getButtonClass = (
-  isVerified,
-  isVerificationRequired,
-  isInitiating,
-  isProcessing,
-) => {
-  if (isVerified) {
-    return GREEN
-  }
-  if (!isVerificationRequired) {
-    return DISABLED_BTN
-  }
-  if (isInitiating || isProcessing) {
-    return DISABLED_BTN
-  }
-  return PINK
-}
-
-const getButtonText = (isVerified, isProcessing, isInitiating) => {
-  if (isVerified) {
-    return 'Verified via DigiLocker'
-  }
-  if (isProcessing) {
-    return 'Processing...'
-  }
-  if (isInitiating) {
-    return 'Redirecting...'
-  }
-  return 'Verify via DigiLocker'
-}
-
 // Each handler's logic lives in its own top-level factory (rather than
 // nested directly inside the hook) purely to keep the hook itself short -
 // same exact behavior as before, just relocated.
 
 const createHandleDigiLockerCallback = ({
+  leadId,
   setIsProcessing,
   setStatusMessage,
   setVerifiedAadhaarNumber,
   setAadharNumber,
   setIsVerified,
+  setVerifiedByProvider,
   setError,
   setHasFailed,
 }) => async (callbackRefid) => {
   setIsProcessing(true)
-  setStatusMessage('Completing DigiLocker verification...')
+  setStatusMessage('Completing Aadhaar verification...')
 
   try {
     await getDigiLockerAccessToken(callbackRefid)
@@ -90,12 +79,13 @@ const createHandleDigiLockerCallback = ({
     )
 
     if (!aadhaarDoc) {
-      throw new Error('Aadhaar document not found in DigiLocker')
+      throw new Error('Aadhaar document not found')
     }
 
     const kycResponse = await downloadDigiLockerXml(
       callbackRefid,
       aadhaarDoc.uri,
+      leadId,
     )
 
     const maskedNumber = kycResponse?.aadhaarNumber
@@ -103,11 +93,12 @@ const createHandleDigiLockerCallback = ({
       setVerifiedAadhaarNumber(maskedNumber)
     }
 
-    setAadharNumber(maskedNumber || 'DigiLocker Verified')
+    setAadharNumber(maskedNumber || 'Aadhaar Verified')
     setIsVerified(true)
+    setVerifiedByProvider(PROVIDER_DIGILOCKER)
     setError('')
-    setStatusMessage('Aadhaar verified successfully via DigiLocker!')
-    toast.success('Aadhaar verified via DigiLocker!')
+    setStatusMessage(AADHAAR_VERIFIED_MSG)
+    toast.success(AADHAAR_VERIFIED_MSG)
 
     window.history.replaceState({}, '', window.location.pathname)
   } catch (err) {
@@ -115,7 +106,7 @@ const createHandleDigiLockerCallback = ({
     const errorMessage =
       err.response?.data?.message ||
       err.message ||
-      'Failed to complete DigiLocker verification'
+      'Failed to complete Aadhaar verification'
     setError(errorMessage)
     setHasFailed(true)
     toast.error(errorMessage)
@@ -141,8 +132,8 @@ const createHandleInitiateDigiLocker = ({
   setRefid,
 }) => async () => {
   if (!aadhaarConsent) {
-    toast.error('Please provide consent for Aadhaar collection')
-    return
+    toast.error(AADHAAR_CONSENT_ERROR)
+    return false
   }
 
   sessionStorage.setItem('digilockerAttempted', 'true')
@@ -174,22 +165,178 @@ const createHandleInitiateDigiLocker = ({
     )
 
     if (!sessionResult?.authorization_url) {
-      throw new Error('Failed to get DigiLocker authorization URL')
+      throw new Error('Failed to get Aadhaar verification URL')
     }
 
-    setStatusMessage('Redirecting to DigiLocker...')
+    setStatusMessage('Redirecting for Aadhaar verification...')
 
     window.location.href = sessionResult.authorization_url
+    return true
   } catch (err) {
     console.error('Initiate DigiLocker error:', err)
     const errorMessage =
       err.response?.data?.message ||
       err.message ||
-      'Failed to initiate DigiLocker verification'
+      'Failed to initiate Aadhaar verification'
     setError(errorMessage)
     setHasFailed(true)
     toast.error(errorMessage)
     setIsInitiating(false)
+    return false
+  }
+}
+
+// Surepass completion: poll the provider status, then download the parsed
+// Aadhaar. Both calls hit POST /api/aadhaar/complete (step status/download).
+const createHandleSurepassComplete = ({
+  setIsSurepassProcessing,
+  setStatusMessage,
+  setVerifiedAadhaarNumber,
+  setAadharNumber,
+  setIsVerified,
+  setVerifiedByProvider,
+  setError,
+  setHasFailed,
+}) => async () => {
+  setIsSurepassProcessing(true)
+  setStatusMessage('Completing Aadhaar verification...')
+
+  try {
+    const clientId = sessionStorage.getItem(SUREPASS_SESSION_KEYS.CLIENT_ID)
+    const verificationId = sessionStorage.getItem(
+      SUREPASS_SESSION_KEYS.VERIFICATION_ID,
+    )
+
+    if (!clientId && !verificationId) {
+      throw new Error('Verification session not found. Please start again.')
+    }
+
+    const status = await completeSurepass({
+      verificationId,
+      clientId,
+      step: 'status',
+    })
+    if (!status?.completed) {
+      throw new Error('Aadhaar verification is not complete yet.')
+    }
+
+    setStatusMessage('Fetching your Aadhaar details...')
+    const result = await completeSurepass({
+      verificationId,
+      clientId,
+      step: 'download',
+    })
+
+    const maskedNumber = result?.maskedAadhaar
+    if (maskedNumber) {
+      setVerifiedAadhaarNumber(maskedNumber)
+    }
+
+    setAadharNumber(maskedNumber || 'Aadhaar Verified')
+    setIsVerified(true)
+    setVerifiedByProvider(PROVIDER_SUREPASS)
+    setError('')
+    setStatusMessage(AADHAAR_VERIFIED_MSG)
+    toast.success(AADHAAR_VERIFIED_MSG)
+
+    window.history.replaceState({}, '', window.location.pathname)
+    clearSurepassSession()
+    return true
+  } catch (err) {
+    console.error('Surepass callback error:', err)
+    const errorMessage =
+      err.response?.data?.message ||
+      err.message ||
+      'Failed to complete Aadhaar verification'
+    setError(errorMessage)
+    setHasFailed(true)
+    setStatusMessage('')
+    toast.error(errorMessage)
+    return false
+  } finally {
+    setIsSurepassProcessing(false)
+    sessionStorage.removeItem(SUREPASS_SESSION_KEYS.AWAITING_CALLBACK)
+  }
+}
+
+// Surepass initiation: POST /api/aadhaar/initiate, then redirect the browser
+// to the returned provider URL (same pattern as DigiLocker's redirect).
+const createHandleInitiateSurepass = ({
+  aadhaarConsent,
+  leadId,
+  handleSurepassComplete,
+  setIsSurepassInitiating,
+  setError,
+  setHasFailed,
+  setVerifiedAadhaarNumber,
+  setIsManualEntry,
+  setManualAadharNumber,
+  setAadharVerificationReason,
+  setIsVerified,
+  setAadharNumber,
+  setVerifiedByProvider,
+  setStatusMessage,
+}) => async () => {
+  if (!aadhaarConsent) {
+    toast.error(AADHAAR_CONSENT_ERROR)
+    return false
+  }
+
+  // Deliberately doesn't mark digilockerAttempted: a Surepass failure should
+  // only offer DigiLocker next - manual entry unlocks once DigiLocker itself
+  // has been tried.
+  setIsSurepassInitiating(true)
+  setError('')
+  setHasFailed(false)
+  setVerifiedAadhaarNumber('')
+  setIsManualEntry(false)
+  setManualAadharNumber('')
+  setAadharVerificationReason('')
+  setIsVerified(false)
+  setAadharNumber('')
+  setVerifiedByProvider('')
+  clearSurepassSession()
+
+  try {
+    setStatusMessage('Starting Aadhaar verification...')
+    const session = await initiateSurepass({ leadId })
+
+    if (!session?.clientId) {
+      throw new Error('Failed to start Aadhaar verification session')
+    }
+
+    sessionStorage.setItem(SUREPASS_SESSION_KEYS.CLIENT_ID, session.clientId)
+    if (session.verificationId) {
+      sessionStorage.setItem(
+        SUREPASS_SESSION_KEYS.VERIFICATION_ID,
+        session.verificationId,
+      )
+    }
+
+    if (session.url) {
+      setStatusMessage('Redirecting for Aadhaar verification...')
+      sessionStorage.setItem(SUREPASS_SESSION_KEYS.LEAD_ID, String(leadId || ''))
+      sessionStorage.setItem(SUREPASS_SESSION_KEYS.AWAITING_CALLBACK, 'true')
+      window.location.href = session.url
+      return true
+    }
+
+    // No URL (e.g. test mode) - run the full verification inline.
+    await handleSurepassComplete()
+    setStatusMessage('')
+    return true
+  } catch (err) {
+    console.error('Initiate Surepass error:', err)
+    const errorMessage =
+      err.response?.data?.message ||
+      err.message ||
+      'Failed to initiate Aadhaar verification'
+    setError(errorMessage)
+    setHasFailed(true)
+    toast.error(errorMessage)
+    setStatusMessage('')
+    setIsSurepassInitiating(false)
+    return false
   }
 }
 
@@ -239,7 +386,7 @@ const createHandleOpenReasonModal = ({
   setShowReasonModal,
 }) => () => {
   if (!aadhaarConsent) {
-    toast.error('Please provide consent for Aadhaar collection')
+    toast.error(AADHAAR_CONSENT_ERROR)
     return
   }
   const cleaned = manualAadharNumber.replace(/\D/g, '')
@@ -256,7 +403,15 @@ const createHandleOpenReasonModal = ({
 
 // Reads a refid/encdata straight off the URL on mount - this is how
 // DigiLocker's redirect back to this same page (web) delivers its result.
-const createCallbackMountEffect = (handleDigiLockerCallback, setRefid) => () => {
+// A refid can only be exchanged for an access token once, so this must run
+// exactly once per redirect: the ref stops StrictMode's double-run, and
+// stripping the params off the URL straight away stops a refresh or a
+// Back/Forward to this URL from replaying an already-used refid (which
+// fails with "User authentication incomplete...").
+const createCallbackMountEffect = (handleDigiLockerCallback, setRefid, handledRef) => () => {
+  if (handledRef.current) {
+    return
+  }
   const params = new URLSearchParams(window.location.search)
   let callbackRefid = params.get('refid')
 
@@ -269,6 +424,8 @@ const createCallbackMountEffect = (handleDigiLockerCallback, setRefid) => () => 
   }
 
   if (callbackRefid) {
+    handledRef.current = true
+    window.history.replaceState({}, '', window.location.pathname)
     setRefid(callbackRefid)
     handleDigiLockerCallback(callbackRefid)
   }
@@ -307,6 +464,9 @@ const createBfcacheResetHandler = (setters) => (event) => {
     setReasonInput,
     setIsInitiating,
     setIsProcessing,
+    setVerifiedByProvider,
+    setIsSurepassInitiating,
+    setIsSurepassProcessing,
   } = setters
   setIsVerified(false)
   setAadharNumber('')
@@ -322,6 +482,10 @@ const createBfcacheResetHandler = (setters) => (event) => {
   setReasonInput('')
   setIsInitiating(false)
   setIsProcessing(false)
+  setVerifiedByProvider('')
+  setIsSurepassInitiating(false)
+  setIsSurepassProcessing(false)
+  clearSurepassSession()
 }
 
 // Whenever the user comes back to this tab/page from DigiLocker - by any
@@ -341,15 +505,10 @@ const createVisibilityResetEffect = (isInitiating, setIsInitiating) => () => {
   return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
 }
 
-// All state, effects and handlers for the field live here, so the
-// component itself only has to worry about rendering.
-const useDigilockerAadhaarField = ({
-  setAadharNumber,
-  isVerified,
-  setIsVerified,
-  setAadharVerificationReason,
-  isVerificationRequired,
-}) => {
+// All state for the field lives here, so the handlers hook below and the
+// component itself only have to worry about their own concerns.
+const useAadhaarFieldState = ({ isVerified, isVerificationRequired, leadId }) => {
+  const [surepassEnabled, setSurepassEnabled] = useState(false)
   const [error, setError] = useState('')
   const [isInitiating, setIsInitiating] = useState(false)
   // Starting this as a plain `false` leaves a one-render gap on a fresh
@@ -364,6 +523,16 @@ const useDigilockerAadhaarField = ({
     const params = new URLSearchParams(window.location.search)
     return !!(params.get('refid') || params.get('encdata'))
   })
+  // Surepass flow has its own in-flight flags so its button's label never
+  // gets mixed up with the DigiLocker button's.
+  const [isSurepassInitiating, setIsSurepassInitiating] = useState(false)
+  const [isSurepassProcessing, setIsSurepassProcessing] = useState(() =>
+    isAwaitingSurepass(leadId),
+  )
+  // Which provider actually verified the Aadhaar (for the button labels).
+  const [verifiedByProvider, setVerifiedByProvider] = useState('')
+  // Consent is never pre-ticked: the user must tick it themselves on every
+  // visit, including after returning from a provider redirect.
   const [aadhaarConsent, setAadhaarConsent] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const [verifiedAadhaarNumber, setVerifiedAadhaarNumber] = useState('')
@@ -383,23 +552,144 @@ const useDigilockerAadhaarField = ({
   const [hasAttemptedBefore, setHasAttemptedBefore] = useState(
     () => sessionStorage.getItem('digilockerAttempted') === 'true',
   )
+
+  // True whenever the manual fallback is in play - verification off for
+  // this company, or DigiLocker (the second provider) has been tried and
+  // failed, was cancelled, or this is a repeat attempt (the user already went
+  // through "Verify via DigiLocker" at least once before). hasFailed alone
+  // isn't enough: a Surepass failure must only offer DigiLocker, not manual.
+  // hasAttemptedBefore only counts once the current attempt is actually
+  // settled (not while isInitiating/isProcessing): it's set the instant
+  // the button is clicked, before the redirect even happens, and stays
+  // set through the callback processing after returning from DigiLocker -
+  // without this guard the manual box would flash in during those windows
+  // even on a click that's still in flight or about to succeed.
+  const isManualFlow =
+    !isVerificationRequired ||
+    (hasAttemptedBefore &&
+      !isInitiating &&
+      !isProcessing &&
+      !isSurepassInitiating &&
+      !isSurepassProcessing)
+  // The provider buttons only ever reflect a real verification - a manual
+  // entry doesn't turn either button green/"submitted" or disable it; it's
+  // left exactly as it looked before the manual submit.
+  const displayVerified = isVerified && !isManualEntry
+  // hasAttemptedBefore flips true the instant the DigiLocker button is clicked -
+  // including on a click that goes on to succeed. So a genuine, just-
+  // completed verification can have isManualFlow true too by the time the
+  // page reloads with the result. The read-only verified display must win in
+  // that case, or the box would wrongly render as the empty, editable manual
+  // input instead of the real verified number.
+  const showVerifiedReadOnly = displayVerified && !!verifiedAadhaarNumber
+  const showManualInput = isManualFlow && !showVerifiedReadOnly
+
+  return {
+    surepassEnabled,
+    setSurepassEnabled,
+    error,
+    isInitiating,
+    isProcessing,
+    isSurepassInitiating,
+    isSurepassProcessing,
+    aadhaarConsent,
+    setAadhaarConsent,
+    statusMessage,
+    verifiedAadhaarNumber,
+    hasFailed,
+    isManualEntry,
+    manualAadharNumber,
+    showReasonModal,
+    setShowReasonModal,
+    reasonInput,
+    setReasonInput,
+    hasAttemptedBefore,
+    setHasAttemptedBefore,
+    verifiedByProvider,
+    setVerifiedByProvider,
+    setError,
+    setIsInitiating,
+    setIsProcessing,
+    setIsSurepassInitiating,
+    setIsSurepassProcessing,
+    setIsManualEntry,
+    setManualAadharNumber,
+    setStatusMessage,
+    setVerifiedAadhaarNumber,
+    setHasFailed,
+    displayVerified,
+    showVerifiedReadOnly,
+    showManualInput,
+  }
+}
+
+// All effects and handlers for the field live here, so the state hook above
+// and the component itself only have to worry about their own concerns.
+const useAadhaarFieldHandlers = (
+  state,
+  { leadId, setAadharNumber, setIsVerified, setAadharVerificationReason },
+) => {
+  const {
+    surepassEnabled,
+    setSurepassEnabled,
+    aadhaarConsent,
+    manualAadharNumber,
+    reasonInput,
+    isInitiating,
+    isSurepassInitiating,
+    setError,
+    setHasFailed,
+    setStatusMessage,
+    setVerifiedAadhaarNumber,
+    setIsInitiating,
+    setIsProcessing,
+    setIsSurepassInitiating,
+    setIsSurepassProcessing,
+    setIsManualEntry,
+    setManualAadharNumber,
+    setShowReasonModal,
+    setReasonInput,
+    setVerifiedByProvider,
+    setHasAttemptedBefore,
+  } = state
+
   const refidRef = useRef('')
   const setRefid = (value) => {
     refidRef.current = value
   }
+  const surepassResumedRef = useRef(false)
+  const digiLockerCallbackHandledRef = useRef(false)
+
+  useEffect(() => {
+    let active = true
+    isSurepassEnabled().then((enabled) => {
+      if (active) {
+        setSurepassEnabled(enabled)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleDigiLockerCallback = createHandleDigiLockerCallback({
+    leadId,
     setIsProcessing,
     setStatusMessage,
     setVerifiedAadhaarNumber,
     setAadharNumber,
     setIsVerified,
+    setVerifiedByProvider,
     setError,
     setHasFailed,
   })
 
   useEffect(
-    createCallbackMountEffect(handleDigiLockerCallback, setRefid),
+    createCallbackMountEffect(
+      handleDigiLockerCallback,
+      setRefid,
+      digiLockerCallbackHandledRef,
+    ),
     [],
   )
 
@@ -420,6 +710,9 @@ const useDigilockerAadhaarField = ({
       setReasonInput,
       setIsInitiating,
       setIsProcessing,
+      setVerifiedByProvider,
+      setIsSurepassInitiating,
+      setIsSurepassProcessing,
     })
     window.addEventListener('pageshow', handlePageShow)
     return () => window.removeEventListener('pageshow', handlePageShow)
@@ -428,6 +721,11 @@ const useDigilockerAadhaarField = ({
   useEffect(
     createVisibilityResetEffect(isInitiating, setIsInitiating),
     [isInitiating],
+  )
+
+  useEffect(
+    createVisibilityResetEffect(isSurepassInitiating, setIsSurepassInitiating),
+    [isSurepassInitiating],
   )
 
   const handleInitiateDigiLocker = createHandleInitiateDigiLocker({
@@ -445,6 +743,67 @@ const useDigilockerAadhaarField = ({
     setStatusMessage,
     setRefid,
   })
+
+  const handleSurepassComplete = createHandleSurepassComplete({
+    setIsSurepassProcessing,
+    setStatusMessage,
+    setVerifiedAadhaarNumber,
+    setAadharNumber,
+    setIsVerified,
+    setVerifiedByProvider,
+    setError,
+    setHasFailed,
+  })
+
+  const handleInitiateSurepass = createHandleInitiateSurepass({
+    aadhaarConsent,
+    leadId,
+    handleSurepassComplete,
+    setIsSurepassInitiating,
+    setError,
+    setHasFailed,
+    setVerifiedAadhaarNumber,
+    setIsManualEntry,
+    setManualAadharNumber,
+    setAadharVerificationReason,
+    setIsVerified,
+    setAadharNumber,
+    setVerifiedByProvider,
+    setStatusMessage,
+  })
+
+  // Without Surepass on the server the button runs DigiLocker, as before.
+  // Option B: the single button runs the first-priority provider (Surepass);
+  // on ANY Surepass error it stops and leaves the error on screen so the
+  // recovery view (explicit DigiLocker + Retry + manual entry) appears for
+  // the user to pick what to do next - no silent auto-redirect.
+  const handleVerifyAadhaar = async () => {
+    if (!aadhaarConsent) {
+      toast.error(AADHAAR_CONSENT_ERROR)
+      return
+    }
+    if (surepassEnabled) {
+      await handleInitiateSurepass()
+    } else {
+      await handleInitiateDigiLocker()
+    }
+  }
+
+  // Returning from the Surepass DigiLocker page (full-page navigation) lands
+  // back on this page with the session marker still set, so resume the flow.
+  // The ref keeps React's StrictMode double-mount from starting it twice.
+  useEffect(() => {
+    if (surepassResumedRef.current) {
+      return
+    }
+    surepassResumedRef.current = true
+    if (isAwaitingSurepass(leadId)) {
+      handleSurepassComplete()
+    } else {
+      // Left over from another lead
+      clearSurepassSession()
+    }
+  }, [])
 
   const handleManualAadharChange = createHandleManualAadharChange(
     setManualAadharNumber,
@@ -468,55 +827,36 @@ const useDigilockerAadhaarField = ({
     setShowReasonModal,
   })
 
-  // True whenever the manual fallback is in play - verification off for
-  // this company, DigiLocker failed/errored, or this is a repeat attempt
-  // (the user already went through "Verify via DigiLocker" at least once
-  // before, e.g. navigated back and came here again).
-  // hasAttemptedBefore only counts once the current attempt is actually
-  // settled (not while isInitiating/isProcessing): it's set the instant
-  // the button is clicked, before the redirect even happens, and stays
-  // set through the callback processing after returning from DigiLocker -
-  // without this guard the manual box would flash in during those windows
-  // even on a click that's still in flight or about to succeed.
-  const isManualFlow =
-    !isVerificationRequired ||
-    hasFailed ||
-    (hasAttemptedBefore && !isInitiating && !isProcessing)
-  // The DigiLocker button/row only ever reflects a real DigiLocker
-  // verification - a manual entry doesn't turn it green/"submitted" or
-  // disable it; it's left exactly as it looked before the manual submit.
-  const displayVerified = isVerified && !isManualEntry
-  // hasAttemptedBefore flips true the instant "Verify via DigiLocker" is
-  // clicked - including on a click that goes on to succeed. So a genuine,
-  // just-completed DigiLocker verification can have isManualFlow true too
-  // by the time the page reloads with the result. The read-only verified
-  // display must win in that case, or the box would wrongly render as the
-  // empty, editable manual input instead of the real verified number.
-  const showVerifiedReadOnly = displayVerified && !!verifiedAadhaarNumber
-  const showManualInput = isManualFlow && !showVerifiedReadOnly
-
   return {
-    error,
-    isInitiating,
-    isProcessing,
-    setAadhaarConsent,
-    statusMessage,
-    verifiedAadhaarNumber,
-    hasFailed,
-    isManualEntry,
-    manualAadharNumber,
-    showReasonModal,
-    setShowReasonModal,
-    reasonInput,
-    setReasonInput,
+    handleVerifyAadhaar,
     handleInitiateDigiLocker,
     handleManualAadharChange,
     handleManualSubmit,
     handleOpenReasonModal,
-    displayVerified,
-    showVerifiedReadOnly,
-    showManualInput,
   }
+}
+
+const useDigilockerAadhaarField = ({
+  setAadharNumber,
+  isVerified,
+  setIsVerified,
+  setAadharVerificationReason,
+  isVerificationRequired,
+  leadId,
+}) => {
+  const state = useAadhaarFieldState({
+    isVerified,
+    isVerificationRequired,
+    leadId,
+  })
+  const handlers = useAadhaarFieldHandlers(state, {
+    leadId,
+    setAadharNumber,
+    setIsVerified,
+    setAadharVerificationReason,
+  })
+
+  return { ...state, ...handlers }
 }
 
 const AadhaarInputRow = ({
@@ -553,48 +893,72 @@ const AadhaarInputRow = ({
   </div>
 )
 
-const DigiLockerButtonRow = ({
-  displayVerified,
+AadhaarInputRow.propTypes = {
+  showVerifiedReadOnly: PropTypes.bool,
+  showManualInput: PropTypes.bool,
+  verifiedAadhaarNumber: PropTypes.string,
+  manualAadharNumber: PropTypes.string,
+  onManualChange: PropTypes.func,
+  onOpenReasonModal: PropTypes.func,
+}
+
+// Option B recovery screen: on Surepass failure the user picks the next step
+// - "Verify via DigiLocker" (explicit classic flow), "Retry" (back to the
+// first-priority Surepass), or the already-visible manual entry.
+const ProviderButtonRow = ({
+  verified,
+  buttonLabel,
   isVerificationRequired,
-  isInitiating,
-  isProcessing,
+  isBusy,
   hasFailed,
   onInitiate,
-}) => (
-  <div className='flex flex-wrap items-center gap-4 mt-2 ml-[19px]'>
-    <button
-      className={`px-4 py-2 font-bold text-white rounded ${getButtonClass(
-        displayVerified,
-        isVerificationRequired,
-        isInitiating,
-        isProcessing,
-      )}`}
-      onClick={onInitiate}
-      disabled={
-        !isVerificationRequired || displayVerified || isInitiating || isProcessing
-      }
-    >
-      {getButtonText(displayVerified, isProcessing, isInitiating)}
-    </button>
+  onRecoverDigiLocker,
+}) => {
+  const idleClass =
+    verified || isBusy || !isVerificationRequired ? DISABLED_BTN : PINK
+  const inRecovery = hasFailed && !verified
 
-    {hasFailed && !displayVerified && (
+  return (
+    <div className='flex flex-wrap items-center gap-4 mt-2 ml-[19px]'>
       <button
-        className='px-4 py-2 font-bold text-white rounded bg-primary hover:opacity-90'
-        onClick={onInitiate}
-        disabled={isInitiating || isProcessing}
+        className={`px-4 py-2 font-bold text-white rounded ${
+          verified ? GREEN : idleClass
+        }`}
+        onClick={inRecovery ? onRecoverDigiLocker : onInitiate}
+        disabled={!isVerificationRequired || verified || isBusy}
       >
-        Retry
+        {buttonLabel}
       </button>
-    )}
 
-    {!isVerificationRequired && (
-      <span className='text-sm text-primary'>
-        Note: Aadhaar Verification not required at this time. Please proceed
-        ahead.
-      </span>
-    )}
-  </div>
-)
+      {inRecovery && (
+        <button
+          className='px-4 py-2 font-bold text-white rounded bg-primary hover:opacity-90'
+          onClick={onInitiate}
+          disabled={isBusy}
+        >
+          Retry
+        </button>
+      )}
+
+      {!isVerificationRequired && (
+        <span className='text-sm text-primary'>
+          Note: Aadhaar Verification not required at this time. Please proceed
+          ahead.
+        </span>
+      )}
+    </div>
+  )
+}
+
+ProviderButtonRow.propTypes = {
+  verified: PropTypes.bool,
+  buttonLabel: PropTypes.string.isRequired,
+  isVerificationRequired: PropTypes.bool,
+  isBusy: PropTypes.bool,
+  hasFailed: PropTypes.bool,
+  onInitiate: PropTypes.func.isRequired,
+  onRecoverDigiLocker: PropTypes.func.isRequired,
+}
 
 const ReasonModal = ({ reasonInput, onReasonChange, onCancel, onSubmit }) => (
   <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/40'>
@@ -627,6 +991,36 @@ const ReasonModal = ({ reasonInput, onReasonChange, onCancel, onSubmit }) => (
   </div>
 )
 
+ReasonModal.propTypes = {
+  reasonInput: PropTypes.string,
+  onReasonChange: PropTypes.func,
+  onCancel: PropTypes.func,
+  onSubmit: PropTypes.func,
+}
+
+// Extracted from the component so the nested ternaries don't inflate its
+// cognitive complexity.
+const getButtonLabel = ({
+  displayVerified,
+  isBusy,
+  hasFailed,
+  surepassEnabled,
+}) => {
+  if (displayVerified) {
+    return 'Verified'
+  }
+  if (isBusy) {
+    return 'Verifying...'
+  }
+  if (!surepassEnabled) {
+    return 'Verify via DigiLocker'
+  }
+  if (hasFailed) {
+    return 'Verify via Phone Number'
+  }
+  return 'Verify via Aadhaar Number'
+}
+
 const DigilockerAadhaarField = ({
   aadharNumber,
   setAadharNumber,
@@ -636,11 +1030,16 @@ const DigilockerAadhaarField = ({
   setAadharVerificationReason,
   isVerificationRequired = true,
   isDevelopmentMode = false,
+  leadId,
+  stepNumber = 2,
 }) => {
   const {
+    surepassEnabled,
     error,
     isInitiating,
     isProcessing,
+    isSurepassInitiating,
+    isSurepassProcessing,
     setAadhaarConsent,
     statusMessage,
     verifiedAadhaarNumber,
@@ -651,6 +1050,7 @@ const DigilockerAadhaarField = ({
     setShowReasonModal,
     reasonInput,
     setReasonInput,
+    handleVerifyAadhaar,
     handleInitiateDigiLocker,
     handleManualAadharChange,
     handleManualSubmit,
@@ -664,12 +1064,25 @@ const DigilockerAadhaarField = ({
     setIsVerified,
     setAadharVerificationReason,
     isVerificationRequired,
+    leadId,
+  })
+
+  const anyBusy =
+    isInitiating ||
+    isProcessing ||
+    isSurepassInitiating ||
+    isSurepassProcessing
+  const buttonLabel = getButtonLabel({
+    displayVerified,
+    isBusy: anyBusy,
+    hasFailed,
+    surepassEnabled,
   })
 
   return (
     <div className='flex flex-col eminumber mt-[4px]'>
       <div className='flex gap-1 two'>
-        <p className='text-base font-medium'>2.</p>
+        <p className='text-base font-medium'>{stepNumber}.</p>
         <p className='text-base font-medium three'>
           Aadhaar Verification
           {isDevelopmentMode ? (
@@ -693,13 +1106,14 @@ const DigilockerAadhaarField = ({
         />
       )}
 
-      <DigiLockerButtonRow
-        displayVerified={displayVerified}
+      <ProviderButtonRow
+        verified={displayVerified}
+        buttonLabel={buttonLabel}
         isVerificationRequired={isVerificationRequired}
-        isInitiating={isInitiating}
-        isProcessing={isProcessing}
+        isBusy={anyBusy}
         hasFailed={hasFailed}
-        onInitiate={handleInitiateDigiLocker}
+        onInitiate={handleVerifyAadhaar}
+        onRecoverDigiLocker={handleInitiateDigiLocker}
       />
 
       {isManualEntry && aadharVerificationReason && (
@@ -734,6 +1148,19 @@ const DigilockerAadhaarField = ({
       </div>
     </div>
   )
+}
+
+DigilockerAadhaarField.propTypes = {
+  aadharNumber: PropTypes.string,
+  setAadharNumber: PropTypes.func,
+  isVerified: PropTypes.bool,
+  setIsVerified: PropTypes.func,
+  aadharVerificationReason: PropTypes.string,
+  setAadharVerificationReason: PropTypes.func,
+  isVerificationRequired: PropTypes.bool,
+  isDevelopmentMode: PropTypes.bool,
+  leadId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  stepNumber: PropTypes.number,
 }
 
 export default DigilockerAadhaarField

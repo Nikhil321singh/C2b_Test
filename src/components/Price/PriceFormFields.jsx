@@ -89,6 +89,7 @@ const PriceFormFields = ({
         !isDevelopmentMode && aadharVerificationRequired
         }
         isDevelopmentMode={isDevelopmentMode}
+        leadId={formState?.leadsubmitDATA?.id}
       />
       <AdharField
         handleChange={handleFileChange}
