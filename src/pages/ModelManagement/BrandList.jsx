@@ -62,7 +62,7 @@ const BrandList = () => {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder='Search brand'
-          className={`${INPUT} w-64`}
+          className={`${INPUT} w-full sm:w-64`}
         />
         <button
           type='button'
