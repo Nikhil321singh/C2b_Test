@@ -9,6 +9,8 @@ const PriceSheetUploadModal = ({
   isOpen,
   onClose,
   onSubmit,
+  onDownloadSample,
+  isSampleDownloading,
   categories,
   title,
   description,
@@ -46,6 +48,17 @@ const PriceSheetUploadModal = ({
     setPreviewHeaders([])
     setError('')
     onClose()
+  }
+
+  const handleDownloadSample = () => {
+    if (!selectedCategory || isSampleDownloading) {
+      return
+    }
+    if (onDownloadSample) {
+      onDownloadSample(selectedCategory)
+    } else {
+      downloadPriceSheetSample()
+    }
   }
 
   if (!isOpen) {
@@ -104,8 +117,9 @@ const PriceSheetUploadModal = ({
               </p>
               <button
                 type='button'
-                onClick={downloadPriceSheetSample}
-                className='text-blue-600 hover:text-blue-800 text-sm font-semibold inline-flex items-center gap-1'
+                onClick={handleDownloadSample}
+                disabled={!selectedCategory || isSampleDownloading}
+                className='text-blue-600 hover:text-blue-800 text-sm font-semibold inline-flex items-center gap-1 disabled:text-gray-400 disabled:cursor-not-allowed'
               >
                 <svg
                   className='w-4 h-4'
@@ -120,8 +134,15 @@ const PriceSheetUploadModal = ({
                     d='M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
                   />
                 </svg>
-                Download Sample Excel
+                {isSampleDownloading
+                  ? 'Downloading...'
+                  : 'Download Sample Excel'}
               </button>
+              {!selectedCategory && (
+                <p className='mt-1 text-xs text-gray-500'>
+                  Select category to download
+                </p>
+              )}
             </div>
 
             <div>
