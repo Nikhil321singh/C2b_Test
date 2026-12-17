@@ -66,7 +66,7 @@ const PriceSheetUploadModal = ({
   }
 
   return (
-    <div className='fixed top-0 left-0 z-48 flex items-center justify-center w-full h-full bg-black bg-opacity-50 p-4'>
+    <div className='fixed top-0 left-0 z-[110] flex items-center justify-center w-full h-full bg-black bg-opacity-50 p-4'>
       <div className='bg-white rounded-lg shadow-lg p-6 w-full max-w-4xl relative max-h-[90vh] overflow-y-auto'>
         {!isUploading && (
           <button

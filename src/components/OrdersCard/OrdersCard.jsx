@@ -480,14 +480,14 @@ const useOrdersCardHandlers = ({
 }
 
 const renderOrderCardHeader = ({ title, dateTime, allData }) => (
-  <div className='flex items-center justify-between p-2 border-b-2 border-gray-300 border-dashed'>
+  <div className='flex flex-wrap items-center justify-between gap-2 p-2 border-b-2 border-gray-300 border-dashed'>
     <div className='flex items-center py-1 px-2 text-white bg-primary rounded-xl'>
-      <p className='text-sm font-medium'>{title}</p>
+      <p className='text-sm font-medium whitespace-nowrap'>{title}</p>
     </div>
     {title === ORDER_COMPLETED && (
       <div
         onClick={() => hanldlejsx_pdf(allData)}
-        className='flex items-center h-full px-4 text-white bg-[#EC2752] rounded-xl'
+        className='flex items-center shrink-0 px-4 py-1.5 text-white bg-[#EC2752] rounded-xl'
       >
         <FaDownload size={15} />
       </div>

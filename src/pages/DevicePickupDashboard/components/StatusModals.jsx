@@ -77,7 +77,7 @@ export const CancelModal = ({
     setCancelReason('')
   }
   return (
-    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full px-4 bg-black bg-opacity-50'>
       <div className={`${styles.err_mod_box} ${failTextColor}`}>
         <h6 className={failTextColor}>Cancellation Reason</h6>
         <input
@@ -177,7 +177,7 @@ export const HoldModal = ({
     setHoldReason('')
   }
   return (
-    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full px-4 bg-black bg-opacity-50'>
       <div className={`${styles.err_mod_box} ${failTextColor}`}>
         <h6 className={failTextColor}>Hold Reason</h6>
         <input
@@ -261,7 +261,7 @@ export const QCDoneModal = ({
     setQCDoneReason('')
   }
   return (
-    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full px-4 bg-black bg-opacity-50'>
       <div className={`${styles.err_mod_box} ${failTextColor}`}>
         <h6 className={failTextColor}>QC Done Reason</h6>
         <input
@@ -343,7 +343,7 @@ export const AvailableForPickupModal = ({
     setAvailableForPickupReason('')
   }
   return (
-    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full px-4 bg-black bg-opacity-50'>
       <div className={`${styles.err_mod_box} ${failTextColor}`}>
         <h6 className={failTextColor}>Available For Pickup Reason</h6>
         <input
@@ -433,7 +433,7 @@ export const ReholdModal = ({
   }
 
   return (
-    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full px-4 bg-black bg-opacity-50'>
       <div className={`${styles.err_mod_box} ${failTextColor}`}>
         <h6 className={failTextColor}>Re-hold Confirmation</h6>
         <p className='text-slate-500'>
@@ -514,7 +514,7 @@ export const PendingInQCModal = ({
     setPendingInQCReason('')
   }
   return (
-    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full bg-black bg-opacity-50'>
+    <div className='fixed top-0 left-0 z-50 flex items-center justify-center w-full h-full px-4 bg-black bg-opacity-50'>
       <div className={`${styles.err_mod_box} ${failTextColor}`}>
         <h6 className={failTextColor}>Pending in QC Reason</h6>
         <input

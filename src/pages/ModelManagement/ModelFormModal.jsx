@@ -58,7 +58,7 @@ const VariantFields = ({ requireRam }) => (
   <FieldArray name='variants'>
     {({ push, remove, form }) => (
       <div>
-        <div className='mb-2 flex items-center justify-between'>
+        <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
           <h3 className='font-bold text-gray-800'>
             Storage / RAM Variants <span className='text-red-500'>*</span>
           </h3>
@@ -79,7 +79,7 @@ const VariantFields = ({ requireRam }) => (
           {form.values.variants.map((variant, index) => (
             <div
               key={index}
-              className={`grid grid-cols-[1fr_1fr_auto] items-start gap-3 rounded-[0.55rem] border border-primary bg-white p-3 ${SHADOW}`}
+              className={`grid grid-cols-2 items-start gap-3 sm:grid-cols-[1fr_1fr_auto] rounded-[0.55rem] border border-primary bg-white p-3 ${SHADOW}`}
             >
               <div>
                 <label className={LABEL}>Storage</label>
@@ -123,7 +123,7 @@ const VariantFields = ({ requireRam }) => (
                 type='button'
                 onClick={() => remove(index)}
                 disabled={form.values.variants.length === 1}
-                className='mt-5 rounded-[0.55rem] border border-red-500 bg-white px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40'
+                className='col-span-2 rounded-[0.55rem] border border-red-500 bg-white px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40 sm:col-span-1 sm:mt-5'
               >
                 Remove
               </button>

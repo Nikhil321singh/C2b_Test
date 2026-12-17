@@ -18,23 +18,23 @@ const PAGE_LIMIT = 10
 
 const ModelFilters = ({ search, onSearchChange, series, onSeriesChange, seriesOptions, onAddModel }) => (
   <div className={`${CARD} mb-4 flex flex-wrap items-end justify-between gap-3 p-3 md:p-4`}>
-    <div className='flex flex-wrap gap-3'>
-      <div>
+    <div className='flex w-full flex-wrap gap-3 sm:w-auto'>
+      <div className='w-full sm:w-auto'>
         <label className={`block ${LABEL}`}>Search model</label>
         <input
           type='search'
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder='Search model'
-          className={`${INPUT} mt-1 w-56`}
+          className={`${INPUT} mt-1 w-full sm:w-56`}
         />
       </div>
-      <div>
+      <div className='w-full sm:w-auto'>
         <label className={`block ${LABEL}`}>Series</label>
         <select
           value={series}
           onChange={(event) => onSeriesChange(event.target.value)}
-          className={`${INPUT} mt-1 w-56`}
+          className={`${INPUT} mt-1 w-full sm:w-56`}
         >
           <option value=''>All</option>
           {seriesOptions.map((item) => (
@@ -64,9 +64,72 @@ ModelFilters.propTypes = {
   onAddModel: PropTypes.func.isRequired,
 }
 
+const CardField = ({ label, value }) => (
+  <div className='min-w-0'>
+    <p className='text-xs font-semibold text-gray-500'>{label}</p>
+    <p className='break-words text-sm text-gray-800'>{value || '-'}</p>
+  </div>
+)
+
+CardField.propTypes = {
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string,
+}
+
+// Phone and tablet view: the table is too wide there and hides the Edit button.
+const ModelCards = ({ rows, brandName, onEdit, onPreview }) => (
+  <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden'>
+    {rows.length === 0 ? (
+      <p className={`${CARD} p-10 text-center text-gray-500 sm:col-span-2`}>
+        No models found
+      </p>
+    ) : (
+      rows.map((row, index) => (
+        <div key={`${row._id}-${row.variantId || index}`} className={`${CARD} p-3`}>
+          <div className='flex items-center gap-3 border-b pb-3'>
+            {row.image && (
+              <button type='button' className='shrink-0' onClick={() => onPreview(row.image)}>
+                <img
+                  src={row.image}
+                  alt={row.modelName}
+                  className='h-12 w-12 rounded-[0.55rem] border border-primary object-cover'
+                />
+              </button>
+            )}
+            <p className='min-w-0 flex-1 break-words font-semibold text-gray-800'>
+              {row.modelName}
+            </p>
+            <button
+              type='button'
+              onClick={() => onEdit(row)}
+              className='shrink-0 rounded-[0.55rem] border border-primary bg-white p-2.5 text-primary hover:bg-primary hover:text-white'
+              aria-label={`Edit ${row.modelName}`}
+            >
+              <FiEdit2 size={16} />
+            </button>
+          </div>
+          <div className='mt-3 grid grid-cols-2 gap-3'>
+            <CardField label='Brand' value={row.brand || brandName} />
+            <CardField label='Series' value={row.series} />
+            <CardField label='Storage' value={row.storage} />
+            <CardField label='RAM' value={row.RAM} />
+          </div>
+        </div>
+      ))
+    )}
+  </div>
+)
+
+ModelCards.propTypes = {
+  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
+  brandName: PropTypes.string.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onPreview: PropTypes.func.isRequired,
+}
+
 const ModelTable = ({ rows, brandName, page, onEdit, onPreview }) => (
-  <div className={`overflow-x-auto rounded-[0.55rem] border border-primary bg-white ${SHADOW}`}>
-    <table className='w-full min-w-[1000px]'>
+  <div className={`hidden overflow-x-auto lg:block rounded-[0.55rem] border border-primary bg-white ${SHADOW}`}>
+    <table className='w-full min-w-[900px]'>
       <thead className='bg-primary text-white'>
         <tr>
           <th className={TH}>Sr No.</th>
@@ -234,6 +297,11 @@ const ModelList = () => {
 
   const seriesOptions = seriesList.map((item) => item.seriesKey)
 
+  const handleEdit = (model) => {
+    setSelectedModel(model)
+    setModalOpen(true)
+  }
+
   return (
     <ModelManagementShell
       title={`Models - ${brandName || 'Brand'}`}
@@ -257,14 +325,17 @@ const ModelList = () => {
         }}
       />
 
+      <ModelCards
+        rows={rows}
+        brandName={brandName}
+        onEdit={handleEdit}
+        onPreview={setPreviewUrl}
+      />
       <ModelTable
         rows={rows}
         brandName={brandName}
         page={page}
-        onEdit={(model) => {
-          setSelectedModel(model)
-          setModalOpen(true)
-        }}
+        onEdit={handleEdit}
         onPreview={setPreviewUrl}
       />
 
