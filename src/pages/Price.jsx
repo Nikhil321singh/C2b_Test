@@ -9,6 +9,11 @@ import PriceFormFields from '../components/Price/PriceFormFields'
 import { usePriceForm } from '../hooks/usePriceForm'
 import { usePriceUpload } from '../hooks/usePriceUpload'
 import { IVS_STATUS } from '../services/ivsService'
+import { FILE_KEYS } from '../constants/priceConstants'
+import {
+  getRequiredFiles,
+  isAllUploadsSuccessful,
+} from '../utils/validationUtils'
 
 const pink = 'bg-primary'
 
@@ -27,9 +32,19 @@ const Price = () => {
 
   const {
     imeinumber,
+    phoneFront,
+    phoneBack,
+    phoneLeft,
+    phoneRight,
+    phoneTop,
+    phoneBottom,
+    signatureFile,
+    customerPhoto,
+    ceirImage,
     isAadharVerified,
     handleCameraButtonClick,
     prod,
+    isBillRequired,
   } = formState
 
   const isMobile = prod?.[0]?.categoryCode === 'CTG1'
@@ -70,8 +85,42 @@ const Price = () => {
     (imeiVerificationResult.imei1Status === IVS_STATUS.BLOCKED ||
       imeiVerificationResult.imei1Status === IVS_STATUS.STOLEN)
 
-  // KYC and document fields are optional; the Submit button stays enabled.
-  const canSubmit = true
+  const imeiVerified =
+    !isMobile ||
+    (imeiVerificationResult &&
+      (imeiVerificationResult.allowTransaction ||
+        imeiVerificationResult.imei1Status === IVS_STATUS.UNKNOWN ||
+        imeiVerificationResult.imei1Status === IVS_STATUS.ERROR))
+
+  const requiredFileKeys = getRequiredFiles(isBillRequired)
+  requiredFileKeys.push(
+    FILE_KEYS.SIGNATURE,
+    FILE_KEYS.CUSTOMER_PHOTO
+  )
+  // CEIR is optional - only wait on its upload once an image was picked
+  if (ceirImage) {
+    requiredFileKeys.push(FILE_KEYS.CEIR)
+  }
+
+  const allUploadsSuccessful = isAllUploadsSuccessful(
+    requiredFileKeys,
+    uploadStatus
+  )
+
+  const canSubmit =
+    (isMobile ? imeinumber : true) &&
+    phoneFront &&
+    phoneBack &&
+    phoneLeft &&
+    phoneRight &&
+    phoneTop &&
+    phoneBottom &&
+    allUploadsSuccessful &&
+    signatureFile &&
+    customerPhoto &&
+    imeiVerified &&
+    !isImeiBlocked &&
+    (aadharVerificationRequired ? isAadharVerified : true)
 
   const handleImeiVerificationComplete = (result) => {
     setImeiVerificationResult(result)

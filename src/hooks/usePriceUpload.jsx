@@ -54,20 +54,17 @@ export const usePriceUpload = (formState, aadharVerificationRequired = true) => 
       isAadharVerified,
     }
 
-    // KYC and document fields are optional: skip the mandatory-field
-    // validation and do not require any file to be uploaded before submit.
-    const isKycOptional = true
-
-    if (!isKycOptional && !validateFormData(formData)) {
+    if (!validateFormData(formData)) {
       setIsLoading(false)
       return
     }
 
     // Get required files and check upload status
-    const requiredFiles = isKycOptional ? [] : getRequiredFiles(isBillRequired)
-    if (!isKycOptional) {
-      requiredFiles.push(FILE_KEYS.SIGNATURE) // Add signature to required files
-      requiredFiles.push(FILE_KEYS.CEIR) // Add CEIR to required files
+    const requiredFiles = getRequiredFiles(isBillRequired)
+    requiredFiles.push(FILE_KEYS.SIGNATURE); // Add signature to required files
+    // CEIR is optional - only required to finish uploading if one was picked
+    if (ceirImage) {
+      requiredFiles.push(FILE_KEYS.CEIR)
     }
 
     const failedUploads = getFailedUploads(requiredFiles, uploadStatus)
