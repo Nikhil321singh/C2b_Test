@@ -169,3 +169,34 @@ export const formatPriceShort = (value) => {
   }
   return formatPrice(n)
 }
+
+/* ------------------------------ PAGINATION ----------------------------- */
+
+export const PAGE_GAP = 'gap'
+
+/**
+ * Page numbers to show, 0-based, with PAGE_GAP for skipped runs: every page when
+ * there are few, otherwise the first, the last and the pages around the
+ * current one - e.g. 1 2 3 4 5 … 40, 1 … 9 10 11 … 40, 1 … 36 37 38 39 40.
+ */
+export const pageItems = (page, totalPages, around = 1) => {
+  const slots = around * 2 + 5
+  if (totalPages <= slots) {
+    return Array.from({ length: totalPages }, (_, i) => i)
+  }
+  const last = totalPages - 1
+  const edgeRun = slots - 2 // pages shown together at either end
+  if (page < edgeRun - 1) {
+    return [...Array.from({ length: edgeRun }, (_, i) => i), PAGE_GAP, last]
+  }
+  if (page > last - edgeRun + 1) {
+    return [0, PAGE_GAP, ...Array.from({ length: edgeRun }, (_, i) => last - edgeRun + 1 + i)]
+  }
+  return [
+    0,
+    PAGE_GAP,
+    ...Array.from({ length: around * 2 + 1 }, (_, i) => page - around + i),
+    PAGE_GAP,
+    last,
+  ]
+}
