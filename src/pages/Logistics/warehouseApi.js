@@ -92,11 +92,11 @@ export const fetchBookingContext = async (leadId) => {
   return data.data
 }
 
-// Services Bluedart can run from this pickup pincode to the delivery pincode
-// (the warehouse when none is given).
-export const checkPincode = async (pincode, value, dropPincode) => {
-  const query = toQueryString({ value: value || 0, dropPincode })
-  const { data } = await axios.get(`${BASE}/bluedart/pincode/${pincode}?${query}`, authHeaders())
+export const checkPincode = async (pincode, value) => {
+  const { data } = await axios.get(
+    `${BASE}/bluedart/pincode/${pincode}?value=${encodeURIComponent(value || 0)}`,
+    authHeaders()
+  )
   return data.data
 }
 
