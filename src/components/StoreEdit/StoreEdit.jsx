@@ -5,6 +5,7 @@ import axios from 'axios'
 import { IoClose } from 'react-icons/io5'
 import { ConfirmChangesModal } from '../ChangeAudit/ChangeAudit'
 import PayoutLimitSettings from '../PayoutLimit/PayoutLimitSettings'
+import CeilingRequestBanner from '../PayoutCeiling/CeilingRequestBanner'
 import { describeLimitChanges, draftError, draftToBody, toDraft } from '../PayoutLimit/payoutLimitHelpers'
 import {
   apiErrorMessage,
@@ -143,6 +144,7 @@ const PayoutSettingsSection = ({ settings, onChange }) => {
           <option value='HSBC_NEFT'>HSBC NEFT (bank transfer)</option>
         </select>
       </div>
+      {/* Payout approval amount: hidden at client request (feature turned off). Uncomment to bring it back.
       <label className='flex items-center gap-3'>
         <input
           id='edit-store-payout-approval-enabled'
@@ -153,6 +155,7 @@ const PayoutSettingsSection = ({ settings, onChange }) => {
         />
         Require approval above configured amount
       </label>
+      */}
       <div className='flex flex-col gap-2'>
         <label className='font-medium'>Store payout ceiling (₹)</label>
         <input
@@ -168,6 +171,7 @@ const PayoutSettingsSection = ({ settings, onChange }) => {
           blocked before the customer link is created.
         </p>
       </div>
+      {/* Payout approval amount: hidden at client request (feature turned off). Uncomment to bring it back.
       <div className='flex flex-col gap-2'>
         <label className='font-medium'>Approval amount (₹)</label>
         <input
@@ -182,6 +186,7 @@ const PayoutSettingsSection = ({ settings, onChange }) => {
           Use 0 to require approval for every HSBC payout.
         </p>
       </div>
+      */}
       <div className='flex flex-col gap-2'>
         <label className='font-medium'>
           Customer link expiry (minutes)
@@ -480,6 +485,19 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
                 onChange={handleChange}
               />
             ))}
+
+            <CeilingRequestBanner
+              storeId={storeData?._id}
+              onUseAmount={(amount) =>
+                setFormData((currentFormData) => ({
+                  ...currentFormData,
+                  payoutSettings: {
+                    ...currentFormData.payoutSettings,
+                    payoutCeiling: amount,
+                  },
+                }))
+              }
+            />
 
             <PayoutSettingsSection
               settings={formData.payoutSettings}

@@ -43,6 +43,12 @@ export const notificationTargetPath = (item) => {
       return '/payout-limits'
     case 'payoutLimitRequest':
       return '/payout-limits?tab=requests'
+    case 'storePayoutCeiling':
+      // Approvers open the store's edit form; the seller's "approved /
+      // rejected" message has nothing to open.
+      return item.type === 'PAYOUT_CEILING_REQUEST_RAISED' && item.entityId
+        ? `/storelistingtable?editStore=${item.entityId}`
+        : null
     default:
       return null
   }

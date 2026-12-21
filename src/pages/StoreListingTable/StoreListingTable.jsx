@@ -15,7 +15,7 @@ import AdminNavbar from "../../components/Admin_Navbar";
 import SideMenu from "../../components/SideMenu";
 import StoreEdit from "../../components/StoreEdit/StoreEdit";
 import StoreBulkUploadModal from "../../components/StoreBulkUploadModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { USER_ROLES } from "../../constants/roleConstants";
 import CompanyFilter from "../../components/CompanyFilter";
 import { generateExcelFile } from "../../utils/excelHelper";
@@ -37,8 +37,9 @@ const downloadExcel = (dataDown, curPage) => {
       "Store Payout Enabled": item?.payoutSettings?.enabled ? "Yes" : "No",
       "Payment Mode": item?.payoutSettings?.mode || "MANUAL",
       "Payout Ceiling": item?.payoutSettings?.payoutCeiling || 0,
-      "Approval Enabled": item?.payoutSettings?.approvalEnabled ? "Yes" : "No",
-      "Approval Threshold": item?.payoutSettings?.approvalThreshold || 0,
+      // Payout approval amount: hidden at client request (feature turned off).
+      // "Approval Enabled": item?.payoutSettings?.approvalEnabled ? "Yes" : "No",
+      // "Approval Threshold": item?.payoutSettings?.approvalThreshold || 0,
       "Link Expiry Minutes":
         item?.payoutSettings?.customerLinkExpiryMinutes || 30,
       "Store Email": item.email,
@@ -246,6 +247,47 @@ const useStoreOperations = (searchValue, getData, getDataBySearch) => {
   };
 };
 
+// Opens a store's edit form from a link such as
+// /storelistingtable?editStore=<storeId> (the payout ceiling request
+// notification uses it), then removes the parameter from the address.
+const useOpenStoreFromLink = (token, openEditor, storeData) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const storeId = searchParams.get("editStore");
+
+  useEffect(() => {
+    if (!storeId) {
+      return;
+    }
+    const clearParam = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("editStore");
+      setSearchParams(next, { replace: true });
+    };
+    axios
+      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store/findById`, {
+        params: { id: storeId },
+        headers: { Authorization: token },
+      })
+      .then((response) => {
+        const store = response.data?.result;
+        if (!store) {
+          throw new Error("Store not found");
+        }
+        // The edit form expects the company as an object, as the list sends it.
+        const companyId =
+          store.companyId && typeof store.companyId === "object"
+            ? store.companyId
+            : { _id: store.companyId };
+        openEditor({ ...store, companyId });
+      })
+      .catch(() => {
+        storeData.setErrMsg("Could not open the store");
+        storeData.setFailBox(true);
+      })
+      .finally(clearParam);
+  }, [storeId]);
+};
+
 const StoreListingTable = () => {
   const token = sessionStorage.getItem("authToken");
   const profile = JSON.parse(sessionStorage.getItem("profile"));
@@ -258,6 +300,7 @@ const StoreListingTable = () => {
 
   const storeData = useStoreData(token, curPage, companyFilter, searchValue);
   const storeOps = useStoreOperations(searchValue, storeData.getData, storeData.getDataBySearch);
+  useOpenStoreFromLink(token, storeOps.editHandler, storeData);
 
   const handleSearchClear = () => {
     setSearchValue("");
@@ -575,7 +618,8 @@ const ExtComps = ({
   );
 };
 
-const STORE_TABLE_COLUMNS = 15;
+// 15 with the two hidden payout approval columns.
+const STORE_TABLE_COLUMNS = 13;
 
 const StoreTable = ({
   data,
@@ -663,12 +707,14 @@ const StoreTable = ({
             <CardField label="Ceiling">
               ₹{Number(val?.payoutSettings?.payoutCeiling || 0).toFixed(2)}
             </CardField>
+            {/* Payout approval amount: hidden at client request (feature turned off).
             <CardField label="Approval">
               {val?.payoutSettings?.approvalEnabled ? "Yes" : "No"}
             </CardField>
             <CardField label="Threshold">
               ₹{Number(val?.payoutSettings?.approvalThreshold || 0).toFixed(2)}
             </CardField>
+            */}
             <CardField label="Email" wide>
               <span className="break-all">{val?.email || "-"}</span>
             </CardField>
@@ -693,8 +739,10 @@ const StoreTable = ({
               <th className="text-sm p-2 md:p-3 md:text-base">Store Payout</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Payment Mode</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Ceiling</th>
+              {/* Payout approval amount: hidden at client request (feature turned off).
               <th className="text-sm p-2 md:p-3 md:text-base">Approval</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Threshold</th>
+              */}
               <th className="text-sm p-2 md:p-3 md:text-base">Email</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Phone Number</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Region</th>
@@ -761,6 +809,7 @@ const StoreTable = ({
                 <td className="p-2 text-sm text-center md:p-3 md:text-base">
                   ₹{Number(val?.payoutSettings?.payoutCeiling || 0).toFixed(2)}
                 </td>
+                {/* Payout approval amount: hidden at client request (feature turned off).
                 <td className="p-2 text-sm text-center md:p-3 md:text-base">
                   {val?.payoutSettings?.approvalEnabled ? "Yes" : "No"}
                 </td>
@@ -769,6 +818,7 @@ const StoreTable = ({
                     val?.payoutSettings?.approvalThreshold || 0
                   ).toFixed(2)}
                 </td>
+                */}
                 <td className="p-2 text-sm text-center md:p-3 md:text-base">
                   {val?.email}
                 </td>
