@@ -5,6 +5,7 @@ import axios from 'axios'
 import { IoClose } from 'react-icons/io5'
 import { ConfirmChangesModal } from '../ChangeAudit/ChangeAudit'
 import PayoutLimitSettings from '../PayoutLimit/PayoutLimitSettings'
+import CeilingRequestBanner from '../PayoutCeiling/CeilingRequestBanner'
 import { describeLimitChanges, draftError, draftToBody, toDraft } from '../PayoutLimit/payoutLimitHelpers'
 import {
   apiErrorMessage,
@@ -480,6 +481,19 @@ const StoreEdit = ({ storeData, setEditBoxOpen, setEditSuccess }) => {
                 onChange={handleChange}
               />
             ))}
+
+            <CeilingRequestBanner
+              storeId={storeData?._id}
+              onUseAmount={(amount) =>
+                setFormData((currentFormData) => ({
+                  ...currentFormData,
+                  payoutSettings: {
+                    ...currentFormData.payoutSettings,
+                    payoutCeiling: amount,
+                  },
+                }))
+              }
+            />
 
             <PayoutSettingsSection
               settings={formData.payoutSettings}

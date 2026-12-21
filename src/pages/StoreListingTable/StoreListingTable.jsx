@@ -15,7 +15,7 @@ import AdminNavbar from "../../components/Admin_Navbar";
 import SideMenu from "../../components/SideMenu";
 import StoreEdit from "../../components/StoreEdit/StoreEdit";
 import StoreBulkUploadModal from "../../components/StoreBulkUploadModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { USER_ROLES } from "../../constants/roleConstants";
 import CompanyFilter from "../../components/CompanyFilter";
 import { generateExcelFile } from "../../utils/excelHelper";
@@ -246,6 +246,47 @@ const useStoreOperations = (searchValue, getData, getDataBySearch) => {
   };
 };
 
+// Opens a store's edit form from a link such as
+// /storelistingtable?editStore=<storeId> (the payout ceiling request
+// notification uses it), then removes the parameter from the address.
+const useOpenStoreFromLink = (token, openEditor, storeData) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const storeId = searchParams.get("editStore");
+
+  useEffect(() => {
+    if (!storeId) {
+      return;
+    }
+    const clearParam = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete("editStore");
+      setSearchParams(next, { replace: true });
+    };
+    axios
+      .get(`${import.meta.env.VITE_REACT_APP_ENDPOINT}/api/store/findById`, {
+        params: { id: storeId },
+        headers: { Authorization: token },
+      })
+      .then((response) => {
+        const store = response.data?.result;
+        if (!store) {
+          throw new Error("Store not found");
+        }
+        // The edit form expects the company as an object, as the list sends it.
+        const companyId =
+          store.companyId && typeof store.companyId === "object"
+            ? store.companyId
+            : { _id: store.companyId };
+        openEditor({ ...store, companyId });
+      })
+      .catch(() => {
+        storeData.setErrMsg("Could not open the store");
+        storeData.setFailBox(true);
+      })
+      .finally(clearParam);
+  }, [storeId]);
+};
+
 const StoreListingTable = () => {
   const token = sessionStorage.getItem("authToken");
   const profile = JSON.parse(sessionStorage.getItem("profile"));
@@ -258,6 +299,7 @@ const StoreListingTable = () => {
 
   const storeData = useStoreData(token, curPage, companyFilter, searchValue);
   const storeOps = useStoreOperations(searchValue, storeData.getData, storeData.getDataBySearch);
+  useOpenStoreFromLink(token, storeOps.editHandler, storeData);
 
   const handleSearchClear = () => {
     setSearchValue("");

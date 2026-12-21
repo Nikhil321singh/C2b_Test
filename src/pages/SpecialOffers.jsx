@@ -22,6 +22,7 @@ import { IoArrowBack } from "react-icons/io5";
 import { toast } from "react-hot-toast";
 import { getSellNowErrorMessage } from "../utils/payoutErrorMessages";
 import LimitBlockedModal from "../components/PayoutLimit/LimitBlockedModal";
+import CeilingBlockedModal from "../components/PayoutCeiling/CeilingBlockedModal";
 export const CouponCard = ({ title, code, hanldePermanenet, isSelected }) => {
   return (
     <div
@@ -190,6 +191,7 @@ const SpecialOffers = () => {
   const [isLoading, setIsLoading] = useState(false);
   // Store payout limit too low for this sale: offer "Request more limit".
   const [limitBlocked, setLimitBlocked] = useState(null);
+  const [ceilingBlocked, setCeilingBlocked] = useState(null);
   const responseData = useSelector((state) => state.responseData);
   const Price = useSelector((state) => state.responseData.price);
   const [isSelected, setIsSelected] = useState(null);
@@ -328,6 +330,12 @@ const SpecialOffers = () => {
         const data = err?.response?.data;
         if (data?.errorCode === "PAYOUT_LIMIT_TOO_LOW" && data?.payoutLimit?.storeId) {
           setLimitBlocked(data.payoutLimit);
+        } else if (
+          data?.errorCode === "PAYOUT_CEILING_EXCEEDED" &&
+          data?.payoutCeiling?.storeId &&
+          data?.payoutCeiling?.leadId
+        ) {
+          setCeilingBlocked(data.payoutCeiling);
         } else {
           toast.error(getSellNowErrorMessage(err));
         }
@@ -384,6 +392,9 @@ const SpecialOffers = () => {
       />
       {limitBlocked && (
         <LimitBlockedModal details={limitBlocked} onClose={() => setLimitBlocked(null)} />
+      )}
+      {ceilingBlocked && (
+        <CeilingBlockedModal details={ceilingBlocked} onClose={() => setCeilingBlocked(null)} />
       )}
     </div>
   );
