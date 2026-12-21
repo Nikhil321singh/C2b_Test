@@ -23,6 +23,7 @@ import { toast } from "react-hot-toast";
 import { getSellNowErrorMessage } from "../utils/payoutErrorMessages";
 import LimitBlockedModal from "../components/PayoutLimit/LimitBlockedModal";
 import CeilingBlockedModal from "../components/PayoutCeiling/CeilingBlockedModal";
+import NotificationBell from "../components/NotificationBell/NotificationBell";
 export const CouponCard = ({ title, code, hanldePermanenet, isSelected }) => {
   return (
     <div
@@ -454,8 +455,13 @@ const SubSpecialOffers = ({
               alt="app logo"
             />
           </div>
-          <p className=" text-base md:text-xl">{LoggedInUser?.name}</p>
-          <img className="w-[30px]" src={User_Logo} alt="" />
+          <div className="flex items-center gap-2">
+            {/* Sellers wait here for a ceiling request decision, so the bell
+                refreshes on its own (every 30 seconds). */}
+            <NotificationBell />
+            <p className=" text-base md:text-xl">{LoggedInUser?.name}</p>
+            <img className="w-[30px]" src={User_Logo} alt="" />
+          </div>
         </div>
       </div>
       <div className="w-[90%] md:w-[70%] mx-auto mt-4  ">
