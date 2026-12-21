@@ -139,3 +139,12 @@ export const cancelShipment = async (leadId, body) => {
   )
   return data
 }
+
+// Pie chart figures under the page filters, grouped on the server.
+export const fetchLogisticsSummary = async (params, signal) => {
+  const { data } = await axios.get(`${BASE}/summary?${toQueryString(params)}`, {
+    ...authHeaders(),
+    signal,
+  })
+  return data.data
+}

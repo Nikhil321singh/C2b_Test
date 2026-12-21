@@ -6,6 +6,7 @@ import { FaDownload } from 'react-icons/fa6'
 import AdminNavbar from '../../components/Admin_Navbar'
 import SideMenu from '../../components/SideMenu'
 import WarehouseFilters, { SourceTabs } from './WarehouseFilters'
+import WarehousePieChart from './WarehousePieChart'
 import { WarehouseCards, WarehouseTable } from './WarehouseTable'
 import {
   CancelModal,
@@ -53,6 +54,16 @@ const effectiveFilters = (filters) => {
     toDate: hasRange ? filters.toDate : '',
   }
 }
+
+// The chart slice picked on the page, as extra list params.
+const sliceParams = (slice) =>
+  slice
+    ? {
+        sliceBy: slice.groupBy,
+        sliceKeys: JSON.stringify(slice.keys),
+        sliceOthers: slice.others ? 'true' : '',
+      }
+    : {}
 
 const MODALS = {
   view: ViewModal,
@@ -200,13 +211,16 @@ const EXPORT_BTN_CLASS = [
 ].join(' ')
 
 // Title, item count and the export/refresh toolbar above the filters.
-const LogisticsHeader = ({ total, exporting, onExport, onRefresh }) => (
+const LogisticsHeader = ({ total, overall, exporting, onExport, onRefresh }) => (
   <div className='flex items-end justify-between gap-3 mb-4'>
     <div>
       <h1 className='text-2xl md:text-3xl font-bold text-gray-800'>Warehouse</h1>
       <p className='text-sm text-gray-500 mt-1'>
         Items with confirmed payment
-        {total ? ` · ${total} items` : ''}
+        {overall !== null && overall !== undefined
+          ? ` · ${total.toLocaleString('en-IN')} of ${overall.toLocaleString('en-IN')} items`
+          : ''}
+        {(overall === null || overall === undefined) && total ? ` · ${total.toLocaleString('en-IN')} items` : ''}
       </p>
     </div>
     <div className='flex items-center gap-2'>
@@ -235,9 +249,45 @@ const LogisticsHeader = ({ total, exporting, onExport, onRefresh }) => (
 
 LogisticsHeader.propTypes = {
   total: PropTypes.number.isRequired,
+  overall: PropTypes.number,
   exporting: PropTypes.bool.isRequired,
   onExport: PropTypes.func.isRequired,
   onRefresh: PropTypes.func.isRequired,
+}
+
+// Names the chart slice the table is narrowed to, with a way to clear it.
+const SliceChip = ({ slice, onClear }) => {
+  if (!slice) {
+    return null
+  }
+  return (
+    <div className='mb-3 flex flex-wrap items-center gap-2 text-sm' role='status'>
+      <span className='text-gray-600'>Showing from chart:</span>
+      <span className='inline-flex items-center gap-2 rounded-full border border-primary bg-rose-50 px-3 py-1 text-gray-800'>
+        <span>
+          {slice.groupLabel}: <span className='font-semibold'>{slice.label}</span>
+          <span className='text-gray-500'> · {slice.count.toLocaleString('en-IN')} items</span>
+        </span>
+        <button
+          type='button'
+          onClick={onClear}
+          aria-label='Clear chart filter'
+          className='text-primary font-bold leading-none'
+        >
+          ×
+        </button>
+      </span>
+    </div>
+  )
+}
+
+SliceChip.propTypes = {
+  slice: PropTypes.shape({
+    groupLabel: PropTypes.string,
+    label: PropTypes.string,
+    count: PropTypes.number,
+  }),
+  onClear: PropTypes.func.isRequired,
 }
 
 // Bar shown while rows are ticked: clear the selection or request logistics.
@@ -297,6 +347,10 @@ const Logistics = () => {
   const [exporting, setExporting] = useState(false)
   // Bulk actions apply only to the rows ticked on the current page.
   const [selectedIds, setSelectedIds] = useState([])
+  // Chart slice narrowing the table, and the chart's totals.
+  const [slice, setSlice] = useState(null)
+  const [chartTotals, setChartTotals] = useState(null)
+  const [refreshToken, setRefreshToken] = useState(0)
 
   // Filter lists are loaded once per visit (StrictMode would run it twice).
   const optionsRequested = useRef(false)
@@ -313,9 +367,12 @@ const Logistics = () => {
   // The query actually sent: a date range applies only once both ends are
   // picked, so picking one date does not refetch the same list.
   const queryKey = useMemo(
-    () => JSON.stringify({ page, limit: PAGE_SIZE, ...effectiveFilters(filters) }),
-    [filters, page]
+    () => JSON.stringify({ page, limit: PAGE_SIZE, ...effectiveFilters(filters), ...sliceParams(slice) }),
+    [filters, page, slice]
   )
+
+  // The chart reads the page filters only, never its own slice.
+  const chartFilters = useMemo(() => effectiveFilters(filters), [filters])
 
   // One list request at a time: the same query is never sent twice while in
   // flight, and a newer query cancels the older one so a slow response cannot
@@ -353,7 +410,16 @@ const Logistics = () => {
     load(queryKey)
   }, [queryKey, load])
 
-  const refresh = useCallback(() => load(queryKey, { force: true }), [load, queryKey])
+  // Refresh reloads both the chart and the table.
+  const refresh = useCallback(() => {
+    setRefreshToken((n) => n + 1)
+    load(queryKey, { force: true })
+  }, [load, queryKey])
+
+  const pickSlice = useCallback((next) => {
+    setPage(0)
+    setSlice(next)
+  }, [])
 
   useEffect(() => {
     if (!notice.text) {
@@ -369,12 +435,15 @@ const Logistics = () => {
     const next = { ...filters, ...patch }
     if (JSON.stringify(effectiveFilters(next)) !== JSON.stringify(effectiveFilters(filters))) {
       setPage(0)
+      // The chart redraws for the new filters; an old slice no longer fits.
+      setSlice(null)
     }
     setFilters(next)
   }
 
   const clearFilters = () => {
     setPage(0)
+    setSlice(null)
     setFilters(EMPTY_FILTERS)
   }
 
@@ -410,7 +479,7 @@ const Logistics = () => {
     }
     setExporting(true)
     try {
-      const rows = await fetchAllPaidLeads(effectiveFilters(filters))
+      const rows = await fetchAllPaidLeads({ ...effectiveFilters(filters), ...sliceParams(slice) })
       if (rows.length === 0) {
         setNotice({ text: 'Nothing to export for the selected filters.', tone: 'red' })
         return
@@ -464,6 +533,7 @@ const Logistics = () => {
       <div className='mx-auto max-w-[1600px] px-3 sm:px-4 md:px-6 mt-4 md:mt-8'>
         <LogisticsHeader
           total={pagination.total}
+          overall={slice && chartTotals ? chartTotals.items : null}
           exporting={exporting}
           onExport={exportRows}
           onRefresh={refresh}
@@ -481,6 +551,16 @@ const Logistics = () => {
           onChange={changeFilters}
           onClear={clearFilters}
         />
+
+        <WarehousePieChart
+          filters={chartFilters}
+          refreshToken={refreshToken}
+          selection={slice}
+          onSelect={pickSlice}
+          onTotals={setChartTotals}
+        />
+
+        <SliceChip slice={slice} onClear={() => pickSlice(null)} />
 
         <ListContent
           loading={loading}

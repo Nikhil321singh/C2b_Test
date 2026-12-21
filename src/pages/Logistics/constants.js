@@ -110,3 +110,62 @@ export const statusLabel = (lead) =>
     ? 'Booked (Re-transit)'
     : lead.logisticsStatus
 
+
+/* ------------------------------ PIE CHART ------------------------------ */
+
+export const CHART_GROUPS = [
+  { value: 'status', label: 'Logistics Status' },
+  { value: 'company', label: 'Company' },
+  { value: 'storeLocation', label: 'Store Location' },
+  { value: 'courier', label: 'Courier Name' },
+]
+
+export const CHART_MEASURES = [
+  { value: 'items', label: 'Items' },
+  { value: 'amount', label: 'Amount' },
+  { value: 'weight', label: 'Weight' },
+]
+
+// Status colours follow the pipeline (the CR's hues, adjusted so neighbours
+// stay apart for colour-blind users); Cancelled is grey.
+export const STATUS_COLORS = {
+  [STATUS.NOT_BOOKED]: '#D93A56',
+  [STATUS.BOOKED]: '#ef7d22',
+  [STATUS.PICKUP_REGISTERED]: '#9a6b00',
+  [STATUS.OUT_FOR_PICKUP]: '#8db826',
+  [STATUS.PICKUP_COMPLETE]: '#008c7e',
+  [STATUS.IN_TRANSIT]: '#2f86e3',
+  [STATUS.DELIVERED]: '#16702c',
+  [STATUS.CANCELLED]: '#9e9e9e',
+}
+
+// Company / location / courier slices, biggest first; Others is grey.
+export const SERIES_COLORS = [
+  '#257de0',
+  '#f47230',
+  '#00b894',
+  '#f2a600',
+  '#ee7fac',
+  '#008a17',
+  '#6a4ce2',
+  '#ec4647',
+]
+export const OTHERS_COLOR = '#9e9e9e'
+export const EMPTY_COLOR = '#d4d4d4'
+
+export const formatCount = (value) => Number(value || 0).toLocaleString('en-IN')
+
+export const formatWeight = (value) =>
+  `${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg`
+
+// Short rupee figure for the donut centre: ₹4.25 L, ₹1.20 Cr.
+export const formatPriceShort = (value) => {
+  const n = Number(value || 0)
+  if (n >= 1e7) {
+    return `₹${(n / 1e7).toFixed(2)} Cr`
+  }
+  if (n >= 1e5) {
+    return `₹${(n / 1e5).toFixed(2)} L`
+  }
+  return formatPrice(n)
+}
