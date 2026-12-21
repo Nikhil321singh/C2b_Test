@@ -376,6 +376,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           <option value="HSBC_NEFT">HSBC NEFT (bank transfer)</option>
         </select>
       </div>
+      {/* Payout approval amount: hidden at client request (feature turned off). Uncomment to bring it back.
       <label className="flex items-start gap-3 sm:items-center">
         <input
           id="store-payout-approval-enabled"
@@ -388,6 +389,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
         />
         Require approval above configured amount
       </label>
+      */}
       <div className="flex flex-col gap-2">
         <label className="font-medium">
           <PayoutFieldHelp label="Store payout ceiling (₹)" field="payoutCeiling" />
@@ -406,6 +408,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           blocked before the customer link is created.
         </p>
       </div>
+      {/* Payout approval amount: hidden at client request (feature turned off). Uncomment to bring it back.
       <div className="flex flex-col gap-2">
         <label className="font-medium">
           <PayoutFieldHelp label="Approval amount (₹)" field="approvalThreshold" />
@@ -425,6 +428,7 @@ const PayoutSettingsSection = ({ formData, setFormData }) => {
           Use 0 to require approval for every HSBC payout.
         </p>
       </div>
+      */}
       <div className="flex flex-col gap-2">
         <label className="font-medium">
           <PayoutFieldHelp

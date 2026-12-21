@@ -37,8 +37,9 @@ const downloadExcel = (dataDown, curPage) => {
       "Store Payout Enabled": item?.payoutSettings?.enabled ? "Yes" : "No",
       "Payment Mode": item?.payoutSettings?.mode || "MANUAL",
       "Payout Ceiling": item?.payoutSettings?.payoutCeiling || 0,
-      "Approval Enabled": item?.payoutSettings?.approvalEnabled ? "Yes" : "No",
-      "Approval Threshold": item?.payoutSettings?.approvalThreshold || 0,
+      // Payout approval amount: hidden at client request (feature turned off).
+      // "Approval Enabled": item?.payoutSettings?.approvalEnabled ? "Yes" : "No",
+      // "Approval Threshold": item?.payoutSettings?.approvalThreshold || 0,
       "Link Expiry Minutes":
         item?.payoutSettings?.customerLinkExpiryMinutes || 30,
       "Store Email": item.email,
@@ -617,7 +618,8 @@ const ExtComps = ({
   );
 };
 
-const STORE_TABLE_COLUMNS = 15;
+// 15 with the two hidden payout approval columns.
+const STORE_TABLE_COLUMNS = 13;
 
 const StoreTable = ({
   data,
@@ -705,12 +707,14 @@ const StoreTable = ({
             <CardField label="Ceiling">
               ₹{Number(val?.payoutSettings?.payoutCeiling || 0).toFixed(2)}
             </CardField>
+            {/* Payout approval amount: hidden at client request (feature turned off).
             <CardField label="Approval">
               {val?.payoutSettings?.approvalEnabled ? "Yes" : "No"}
             </CardField>
             <CardField label="Threshold">
               ₹{Number(val?.payoutSettings?.approvalThreshold || 0).toFixed(2)}
             </CardField>
+            */}
             <CardField label="Email" wide>
               <span className="break-all">{val?.email || "-"}</span>
             </CardField>
@@ -735,8 +739,10 @@ const StoreTable = ({
               <th className="text-sm p-2 md:p-3 md:text-base">Store Payout</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Payment Mode</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Ceiling</th>
+              {/* Payout approval amount: hidden at client request (feature turned off).
               <th className="text-sm p-2 md:p-3 md:text-base">Approval</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Threshold</th>
+              */}
               <th className="text-sm p-2 md:p-3 md:text-base">Email</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Phone Number</th>
               <th className="text-sm p-2 md:p-3 md:text-base">Region</th>
@@ -803,6 +809,7 @@ const StoreTable = ({
                 <td className="p-2 text-sm text-center md:p-3 md:text-base">
                   ₹{Number(val?.payoutSettings?.payoutCeiling || 0).toFixed(2)}
                 </td>
+                {/* Payout approval amount: hidden at client request (feature turned off).
                 <td className="p-2 text-sm text-center md:p-3 md:text-base">
                   {val?.payoutSettings?.approvalEnabled ? "Yes" : "No"}
                 </td>
@@ -811,6 +818,7 @@ const StoreTable = ({
                     val?.payoutSettings?.approvalThreshold || 0
                   ).toFixed(2)}
                 </td>
+                */}
                 <td className="p-2 text-sm text-center md:p-3 md:text-base">
                   {val?.email}
                 </td>
