@@ -121,10 +121,42 @@ const PINCODE_PATTERN = /^[1-9]\d{5}$/
 
 const placeLabel = (city, state) => [city, state].filter(Boolean).join(', ')
 
+// Address fields the booking form can edit, for this booking only.
+const ADDRESS_FIELDS = ['name', 'address1', 'address2', 'address3', 'pincode', 'mobile']
+// Bluedart prints each address line on the label; a line holds 30 characters.
+const ADDRESS_LINE = 30
+const MOBILE_PATTERN = /^[6-9]\d{9}$/
+
+const savedAddresses = (data) => ({
+  pickup: {
+    name: data.pickup.name || '',
+    address1: data.pickup.address1 || '',
+    address2: data.pickup.address2 || '',
+    address3: data.pickup.address3 || '',
+    pincode: data.pickup.pincode || '',
+    mobile: data.pickup.mobile || '',
+  },
+  drop: {
+    name: data.drop.name || '',
+    address1: data.drop.address1 || '',
+    address2: data.drop.address2 || '',
+    address3: data.drop.address3 || '',
+    pincode: data.drop.pincode || '',
+    mobile: String(data.drop.mobile || '').replace(/\D/g, '').slice(-10),
+  },
+})
+
+// Changed from the saved address? The pickup pincode alone does not count:
+// it is filled in when the store address has none, as before.
+const addressChanged = (value, saved, { ignorePincode = false } = {}) =>
+  ADDRESS_FIELDS.some(
+    (key) => !(ignorePincode && key === 'pincode') && String(value[key]).trim() !== String(saved[key]).trim()
+  )
+
 // Initial form values from the booking context.
 const formFromContext = (data) => ({
   serviceCode: data.services.find((s) => s.available)?.code || '',
-  pickupPincode: data.pickup.pincode,
+  ...savedAddresses(data),
   pickupDate: data.pickupDate.default,
   amount: String(data.package.amount),
   quantity: String(data.package.quantity),
@@ -134,14 +166,44 @@ const formFromContext = (data) => ({
   height: String(data.package.height),
 })
 
-// Field errors for the booking form; empty when valid.
-const validateBookingForm = (form) => {
+// Errors of an edited address, keyed "pickup.name", "drop.pincode", ...
+const addressErrors = (prefix, value) => {
+  const next = {}
+  const text = (key) => String(value[key] || '').trim()
+  if (text('name').length < 2) {
+    next[`${prefix}.name`] = 'Enter a name'
+  }
+  if (text('address1').length < 3) {
+    next[`${prefix}.address1`] = 'Enter the address'
+  }
+  for (const key of ['address1', 'address2', 'address3']) {
+    if (text(key).length > ADDRESS_LINE) {
+      next[`${prefix}.${key}`] = `At most ${ADDRESS_LINE} characters (${text(key).length} now)`
+    }
+  }
+  if (!PINCODE_PATTERN.test(text('pincode'))) {
+    next[`${prefix}.pincode`] = 'Enter a 6-digit pincode'
+  }
+  if (!MOBILE_PATTERN.test(text('mobile'))) {
+    next[`${prefix}.mobile`] = 'Enter a 10-digit mobile number'
+  }
+  return next
+}
+
+// Field errors for the booking form; empty when valid. Addresses left as
+// saved are checked as before (only the pickup pincode is required).
+const validateBookingForm = (form, saved) => {
   const next = {}
   if (!form.serviceCode) {
     next.serviceCode = 'Choose a service'
   }
-  if (!PINCODE_PATTERN.test(form.pickupPincode)) {
-    next.pickupPincode = 'Pickup pincode is required'
+  if (addressChanged(form.pickup, saved.pickup, { ignorePincode: true })) {
+    Object.assign(next, addressErrors('pickup', form.pickup))
+  } else if (!PINCODE_PATTERN.test(form.pickup.pincode)) {
+    next['pickup.pincode'] = 'Pickup pincode is required'
+  }
+  if (addressChanged(form.drop, saved.drop)) {
+    Object.assign(next, addressErrors('drop', form.drop))
   }
   if (!form.pickupDate) {
     next.pickupDate = 'Choose a pickup date'
@@ -166,10 +228,18 @@ const pickupDateWarning = (form, ctx) => {
   return ''
 }
 
-const bookingPayload = (form) => ({
+const trimmedAddress = (value) =>
+  Object.fromEntries(ADDRESS_FIELDS.map((key) => [key, String(value[key] || '').trim()]))
+
+// Edited addresses go with the booking; untouched ones stay as on record.
+const bookingPayload = (form, saved) => ({
   serviceCode: form.serviceCode,
   pickupDate: form.pickupDate,
-  pickupPincode: form.pickupPincode,
+  pickupPincode: form.pickup.pincode,
+  ...(addressChanged(form.pickup, saved.pickup, { ignorePincode: true })
+    ? { pickup: trimmedAddress(form.pickup) }
+    : {}),
+  ...(addressChanged(form.drop, saved.drop) ? { drop: trimmedAddress(form.drop) } : {}),
   amount: Number(form.amount),
   quantity: Number(form.quantity),
   weight: Number(form.weight),
@@ -245,75 +315,72 @@ ContextNotices.propTypes = {
   onUseManual: PropTypes.func,
 }
 
-const PickupSection = ({ pickup, form, errors, pickupCheck, set, verifyPincode }) => (
-  <Section title='Pickup (store)'>
-    <ReadOnlyBox>
-      <div className='font-medium text-gray-800'>{orDash(pickup.name)}</div>
-      <div>{orDash(pickup.address)}</div>
-      <div>Contact: {orDash(pickup.contact)}</div>
-    </ReadOnlyBox>
-    <div className='mt-2'>
-      {pickup.pincode ? (
-        <p className='text-sm text-gray-700'>
-          Pincode <span className='font-semibold'>{pickup.pincode}</span>
-          {pickupCheck.city && <span className='text-gray-500'> · {pickupCheck.city}</span>}
-        </p>
-      ) : (
-        <Field
-          label='Pickup pincode*'
-          error={errors.pickupPincode || pickupCheck.error}
-          hint={pickupCheck.city || 'Not found in the store address — please enter it'}
-        >
-          <div className='flex gap-2'>
-            <input
-              inputMode='numeric'
-              maxLength={6}
-              value={form.pickupPincode}
-              onChange={set('pickupPincode')}
-              onBlur={verifyPincode}
-              className={`${INPUT} flex-1`}
-            />
-            <button type='button' onClick={verifyPincode} className={SECONDARY_BTN}>
-              {pickupCheck.checking ? 'Checking…' : 'Check'}
-            </button>
-          </div>
-        </Field>
-      )}
-      {pickup.pincode && pickupCheck.error && (
-        <p className='text-xs text-red-600 mt-1'>{pickupCheck.error}</p>
-      )}
-    </div>
-  </Section>
-)
+const LINE_LABELS = { address1: 'Address line 1', address2: 'Address line 2', address3: 'Address line 3' }
 
-PickupSection.propTypes = {
-  pickup: PropTypes.object.isRequired,
-  form: PropTypes.object.isRequired,
-  errors: PropTypes.object.isRequired,
-  pickupCheck: PropTypes.shape({
-    city: PropTypes.string,
-    error: PropTypes.string,
-    checking: PropTypes.bool,
-  }).isRequired,
-  set: PropTypes.func.isRequired,
-  verifyPincode: PropTypes.func.isRequired,
+/**
+ * Editable pickup or delivery address, filled with the saved one. Changes are
+ * for this booking only; Reset brings the saved address back.
+ */
+const AddressSection = ({ title, prefix, value, saved, errors, place, onChange, onReset, onPincodeBlur, checking }) => {
+  const edited = addressChanged(value, saved, { ignorePincode: prefix === 'pickup' })
+  const err = (key) => errors[`${prefix}.${key}`]
+  const input = (key, props = {}) => (
+    <input
+      value={value[key]}
+      onChange={(e) => onChange(key, e.target.value)}
+      aria-invalid={Boolean(err(key))}
+      className={`${INPUT} w-full`}
+      {...props}
+    />
+  )
+  return (
+    <Section title={title}>
+      <div className='flex items-center justify-between -mt-1 mb-2 min-h-[20px]'>
+        <span className='text-xs text-gray-500'>
+          {edited ? 'Edited for this booking only' : 'Saved address · edit if needed'}
+        </span>
+        {edited && (
+          <button type='button' onClick={onReset} className='text-xs text-primary underline'>
+            Reset
+          </button>
+        )}
+      </div>
+      <div className='flex flex-col gap-2'>
+        <Field label='Name*' error={err('name')}>{input('name', { maxLength: 60 })}</Field>
+        {['address1', 'address2', 'address3'].map((key) => (
+          <Field
+            key={key}
+            label={`${LINE_LABELS[key]}${key === 'address1' ? '*' : ''}`}
+            error={err(key)}
+          >
+            {input(key)}
+          </Field>
+        ))}
+        <div className='grid grid-cols-2 gap-2'>
+          <Field label='Pincode*' error={err('pincode')} hint={checking ? 'Checking…' : place}>
+            {input('pincode', { inputMode: 'numeric', maxLength: 6, onBlur: onPincodeBlur })}
+          </Field>
+          <Field label='Contact number*' error={err('mobile')}>
+            {input('mobile', { inputMode: 'numeric', maxLength: 10 })}
+          </Field>
+        </div>
+      </div>
+    </Section>
+  )
 }
 
-const DeliverySection = ({ drop }) => (
-  <Section title='Delivery (warehouse)'>
-    <ReadOnlyBox>
-      <div className='font-medium text-gray-800'>{orDash(drop.name)}</div>
-      <div>{orDash([drop.address1, drop.address2, drop.address3].filter(Boolean).join(', '))}</div>
-      <div>
-        Pincode {orDash(drop.pincode)}
-        {drop.city ? ` · ${drop.city}` : ''}
-      </div>
-      <div>Contact: {orDash(drop.mobile)}</div>
-    </ReadOnlyBox>
-  </Section>
-)
-
-DeliverySection.propTypes = { drop: PropTypes.object.isRequired }
+AddressSection.propTypes = {
+  title: PropTypes.string.isRequired,
+  prefix: PropTypes.oneOf(['pickup', 'drop']).isRequired,
+  value: PropTypes.object.isRequired,
+  saved: PropTypes.object.isRequired,
+  errors: PropTypes.object.isRequired,
+  place: PropTypes.string,
+  onChange: PropTypes.func.isRequired,
+  onReset: PropTypes.func.isRequired,
+  onPincodeBlur: PropTypes.func.isRequired,
+  checking: PropTypes.bool,
+}
 
 const PackageSection = ({ form, errors, set }) => (
   <Section title='Package'>
@@ -393,20 +460,23 @@ export const BluedartBookingModal = ({ lead, onClose, onDone, onUseManual }) => 
   const [form, setForm] = useState(null)
   const [services, setServices] = useState([])
   const [pickupCheck, setPickupCheck] = useState({ city: '', error: '', checking: false })
+  // Addresses on record, to tell edits apart and to reset them.
+  const [saved, setSaved] = useState(null)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [booked, setBooked] = useState(null)
 
   const withLock = useSubmitLock()
-  // Pincode last checked (or being checked), so blur + Check click do not
-  // call Bluedart twice for the same pincode.
+  // Pickup/delivery pincodes last checked (or being checked), so a blur does
+  // not call Bluedart twice for the same pair.
   const lastPincode = useRef('')
 
   const loadContext = useCallback(() => {
     fetchBookingContext(lead._id)
       .then((data) => {
-        lastPincode.current = data.pickup.pincode || ''
+        lastPincode.current = `${data.pickup.pincode || ''}|${data.drop.pincode || ''}`
+        setSaved(savedAddresses(data))
         setCtx(data)
         setServices(data.services)
         setPickupCheck({
@@ -422,19 +492,30 @@ export const BluedartBookingModal = ({ lead, onClose, onDone, onUseManual }) => 
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
 
-  // When the store address has no pincode, the user types it and we check it.
+  const setAddress = (prefix) => (key, value) =>
+    setForm((f) => ({ ...f, [prefix]: { ...f[prefix], [key]: value } }))
+  const resetAddress = (prefix) => () => {
+    setForm((f) => ({ ...f, [prefix]: { ...saved[prefix] } }))
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith(`${prefix}.`))))
+  }
+
+  // A changed pickup or delivery pincode: ask Bluedart which services can
+  // still carry this item between the two.
   const verifyPincode = async () => {
-    if (!PINCODE_PATTERN.test(form.pickupPincode)) {
-      setPickupCheck({ city: '', error: 'Enter a valid 6-digit pincode', checking: false })
+    const pickupPin = String(form.pickup.pincode).trim()
+    const dropPin = String(form.drop.pincode).trim()
+    if (!PINCODE_PATTERN.test(pickupPin) || !PINCODE_PATTERN.test(dropPin)) {
+      setPickupCheck({ city: '', error: 'Enter valid 6-digit pickup and delivery pincodes', checking: false })
       return
     }
-    if (lastPincode.current === form.pickupPincode) {
+    const pair = `${pickupPin}|${dropPin}`
+    if (lastPincode.current === pair) {
       return
     }
-    lastPincode.current = form.pickupPincode
+    lastPincode.current = pair
     setPickupCheck({ city: '', error: '', checking: true })
     try {
-      const info = await checkPincode(form.pickupPincode, form.amount)
+      const info = await checkPincode(pickupPin, form.amount, dropPin)
       setServices(info.options)
       setPickupCheck({ city: placeLabel(info.city, info.state), error: '', checking: false })
       if (!info.options.find((s) => s.code === form.serviceCode)?.available) {
@@ -453,7 +534,7 @@ export const BluedartBookingModal = ({ lead, onClose, onDone, onUseManual }) => 
     setSubmitting(true)
     setSubmitError('')
     try {
-      const result = await bookWithBluedart(lead._id, bookingPayload(form))
+      const result = await bookWithBluedart(lead._id, bookingPayload(form, saved))
       setBooked({ message: result.message, shipment: result.data.shipment })
     } catch (err) {
       setSubmitError(errorMessage(err, 'Bluedart booking failed. Please try again.'))
@@ -464,7 +545,7 @@ export const BluedartBookingModal = ({ lead, onClose, onDone, onUseManual }) => 
 
   const submit = (e) => {
     e.preventDefault()
-    const next = validateBookingForm(form)
+    const next = validateBookingForm(form, saved)
     setErrors(next)
     if (Object.keys(next).length === 0 && !dateWarning) {
       withLock(book)
@@ -503,18 +584,33 @@ export const BluedartBookingModal = ({ lead, onClose, onDone, onUseManual }) => 
               onChange={(code) => setForm({ ...form, serviceCode: code })}
             />
             {errors.serviceCode && <p className='text-xs text-red-600 mt-1'>{errors.serviceCode}</p>}
+            {pickupCheck.error && <p className='text-xs text-red-600 mt-1'>{pickupCheck.error}</p>}
           </Section>
 
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-            <PickupSection
-              pickup={ctx.pickup}
-              form={form}
+            <AddressSection
+              title='Pickup (store)'
+              prefix='pickup'
+              value={form.pickup}
+              saved={saved.pickup}
               errors={errors}
-              pickupCheck={pickupCheck}
-              set={set}
-              verifyPincode={verifyPincode}
+              place={pickupCheck.city || (form.pickup.pincode ? '' : 'Not found in the store address — please enter it')}
+              checking={pickupCheck.checking}
+              onChange={setAddress('pickup')}
+              onReset={resetAddress('pickup')}
+              onPincodeBlur={verifyPincode}
             />
-            <DeliverySection drop={ctx.drop} />
+            <AddressSection
+              title='Delivery (warehouse)'
+              prefix='drop'
+              value={form.drop}
+              saved={saved.drop}
+              errors={errors}
+              place={form.drop.pincode === saved.drop.pincode ? placeLabel(ctx.drop.city, ctx.drop.state) : ''}
+              onChange={setAddress('drop')}
+              onReset={resetAddress('drop')}
+              onPincodeBlur={verifyPincode}
+            />
           </div>
 
           <PackageSection form={form} errors={errors} set={set} />

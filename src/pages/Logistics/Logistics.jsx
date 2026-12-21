@@ -19,7 +19,7 @@ import {
   ViewModal,
 } from './WarehouseModals'
 import { BluedartBookingModal, BulkBluedartModal, openLabel } from './BluedartModals'
-import { PAGE_SIZE, SHADOW } from './constants'
+import { PAGE_GAP, PAGE_SIZE, SHADOW, pageItems } from './constants'
 import {
   errorMessage,
   fetchAllPaidLeads,
@@ -76,32 +76,60 @@ const MODALS = {
   track: TrackModal,
 }
 
+const PAGE_BTN = 'min-w-[2.25rem] h-9 px-2 rounded-lg text-sm font-medium transition-colors'
+const NAV_BTN = [
+  'h-9 px-3 rounded-lg text-sm font-medium bg-primary text-white',
+  'disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed',
+].join(' ')
+
 const Pagination = ({ page, totalPages, setPage }) => {
   if (totalPages <= 1) {
     return null
   }
-  const btn = (disabled) =>
-    `px-4 py-2 rounded-lg text-sm font-medium ${
-      disabled ? 'bg-gray-400 text-gray-600 cursor-not-allowed' : 'bg-primary text-white'
-    }`
+  // Fewer numbers on phones so the row fits.
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 640
+  const items = pageItems(page, totalPages, narrow ? 0 : 1)
   return (
-    <div className='flex flex-col sm:flex-row items-center justify-between gap-3 my-4'>
+    <nav aria-label='Pagination' className='flex flex-col sm:flex-row items-center justify-between gap-3 my-4'>
       <span className='text-sm text-gray-600'>
         Page {page + 1} of {totalPages}
       </span>
-      <div className='flex gap-2'>
-        <button disabled={page <= 0} onClick={() => setPage((p) => p - 1)} className={btn(page <= 0)}>
+      <div className='flex flex-wrap items-center justify-center gap-1'>
+        <button type='button' disabled={page <= 0} onClick={() => setPage(page - 1)} className={NAV_BTN}>
           Previous
         </button>
+        {items.map((item, index) =>
+          item === PAGE_GAP ? (
+            <span key={`gap-${index}`} className='px-1 text-gray-500' aria-hidden='true'>
+              …
+            </span>
+          ) : (
+            <button
+              key={item}
+              type='button'
+              onClick={() => setPage(item)}
+              aria-label={`Page ${item + 1}`}
+              aria-current={item === page ? 'page' : undefined}
+              className={`${PAGE_BTN} ${
+                item === page
+                  ? 'bg-primary text-white'
+                  : 'bg-white text-gray-700 border border-gray-300 hover:border-primary hover:text-primary'
+              }`}
+            >
+              {item + 1}
+            </button>
+          )
+        )}
         <button
+          type='button'
           disabled={page + 1 >= totalPages}
-          onClick={() => setPage((p) => p + 1)}
-          className={btn(page + 1 >= totalPages)}
+          onClick={() => setPage(page + 1)}
+          className={NAV_BTN}
         >
           Next
         </button>
       </div>
-    </div>
+    </nav>
   )
 }
 
